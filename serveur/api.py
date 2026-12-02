@@ -2,6 +2,7 @@
 
 Les audits déposés sont enregistrés sur ce poste (voir `historique.py`) et se rouvrent après un redémarrage.
 """
+import copy
 import io
 import threading
 import uuid
@@ -39,6 +40,7 @@ WEB = RACINE / "web" / "dist"
 TEMPLATES = {"fr": RACINE / "template" / "Audit_ergonomique_FR.xlsx", "en": RACINE / "template" / "Ergonomic_audit_EN.xlsx"}
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+MAX_VERSIONS = 30  # versions précédentes du rapport gardées par audit
 TAILLE_MAX = 30 * 1024 * 1024  # un audit Excel, même avec des captures, reste bien en dessous
 
 MESSAGES = {
@@ -87,6 +89,7 @@ MESSAGES = {
     "sans_ia": ("IA indisponible : vérifiez la connexion au modèle.", "AI unavailable: check the model connection."),
     "vide": ("Le constat est vide.", "The finding is empty."),
     "pas_de_rapport": ("Générez d'abord le rapport.", "Generate the report first."),
+    "version_inconnue": ("Version du rapport introuvable.", "Report version not found."),
     "version_illisible": ("Version précédente illisible : {e} Utilisez un rapport exporté en HTML ou en Word par "
                           "AuditErgo.", "Previous version unreadable: {e} Use a report exported as HTML or Word by "
                           "AuditErgo."),
@@ -123,6 +126,8 @@ class Session:
     rapport_perime: bool = False  # l'audit a changé depuis la génération du rapport
     reprises: dict = field(default_factory=dict)  # avis de l'IA gardés d'une version précédente du fichier
     decisions: dict = field(default_factory=dict)  # décisions du designer, gardées d'une analyse à l'autre
+    # Versions précédentes du rapport, la plus récente d'abord : [{"date", "origine", "rapport"}]
+    versions_rapport: list = field(default_factory=list)
     tache: object = None  # Tache (analyse par l'IA ou rédaction du rapport) en cours sur cet audit ; non enregistrée
     verrou: threading.RLock = field(default_factory=threading.RLock)
 
@@ -733,7 +738,9 @@ def creer_app(ref=None, historique=None):
         cl = client() if d.ia else None
 
         def travail(tache):
-            s.rapport = rediger(s.audit, ref, cl, lg, forcer=d.forcer, progression=tache.progression)
+            nouveau = rediger(s.audit, ref, cl, lg, forcer=d.forcer, progression=tache.progression)
+            archiver(s, "generation")
+            s.rapport = nouveau
             s.rapport_perime = False
             sauver(s)
 
@@ -786,6 +793,47 @@ def creer_app(ref=None, historique=None):
             sauver(s)
             return ser.rapport(s.rapport, ref)
 
+    def archiver(s, remplace_par):
+        """Garde le rapport actuel dans l'historique des versions avant qu'il soit remplacé."""
+        if s.rapport is None:
+            return
+        s.versions_rapport.insert(0, {"date": maintenant(), "remplace_par": remplace_par,
+                                      "rapport": copy.deepcopy(s.rapport)})
+        del s.versions_rapport[MAX_VERSIONS:]
+
+    def version(s, n):
+        if not 0 <= n < len(s.versions_rapport):
+            raise HTTPException(404, message("version_inconnue", s.langue))
+        return s.versions_rapport[n]
+
+    @app.get("/api/audits/{id_}/rapport/versions")
+    def versions(id_: str):
+        """Versions précédentes du rapport (remplacées par une génération, une mise à jour ou une restauration)."""
+        s = session(id_)
+        return {"versions": [{"n": n, "date": v["date"], "remplace_par": v["remplace_par"], "ia": v["rapport"].ia,
+                              "modifie": v["rapport"].modifie, "resume": v["rapport"].resume[:240]}
+                             for n, v in enumerate(s.versions_rapport)]}
+
+    @app.get("/api/audits/{id_}/rapport/versions/{n}")
+    def lire_version(id_: str, n: int):
+        return ser.rapport(version(session(id_), n)["rapport"], ref)
+
+    @app.post("/api/audits/{id_}/rapport/versions/{n}/restaurer")
+    def restaurer_version(id_: str, n: int):
+        """Revient à une version précédente ; la version actuelle est gardée dans l'historique. Si l'audit a changé
+        depuis, le rapport restauré est signalé périmé, à mettre à jour."""
+        s = session(id_)
+        libre(s, s.langue)
+        with s.verrou:
+            v = version(s, n)
+            del s.versions_rapport[n]
+            archiver(s, "restauration")
+            s.rapport = v["rapport"]
+            empreinte = lambda f: [(p.ref, p.constat, p.critere, p.gravite) for p in f.problemes]  # noqa: E731
+            s.rapport_perime = empreinte(s.rapport.faits) != empreinte(faits(s.audit, ref))
+            sauver(s)
+            return ser.rapport(s.rapport, ref)
+
     @app.get("/api/audits/{id_}/rapport/contenu")
     def contenu_rapport(id_: str):
         """Contenu rédigé du rapport, embarqué dans l'export HTML pour pouvoir le mettre à jour plus tard."""
@@ -816,7 +864,9 @@ def creer_app(ref=None, historique=None):
         cl = client() if ia else None
 
         def travail(tache):
-            s.rapport = revision.mettre_a_jour(s.audit, ref, precedent, cl, lg, progression=tache.progression)
+            nouveau = revision.mettre_a_jour(s.audit, ref, precedent, cl, lg, progression=tache.progression)
+            archiver(s, "import" if fichier is not None else "mise_a_jour")
+            s.rapport = nouveau
             s.rapport_perime = False
             sauver(s)
 

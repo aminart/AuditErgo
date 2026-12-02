@@ -198,6 +198,8 @@ Chaque passage est **enregistré dès qu'on quitte le champ** (un message « Mod
 
 Régénérer un rapport modifié repart de zéro et remplace les modifications : l'application demande confirmation avant.
 
+**Versions précédentes.** Chaque fois que le rapport est régénéré, mis à jour ou restauré, la version remplacée est gardée (les 30 dernières, avec l'audit dans l'historique). Le bouton « Versions précédentes » les liste, avec leur date et ce qui les a remplacées : **Voir** affiche une version en lecture seule, **Restaurer** la remet en place (la version actuelle rejoint à son tour l'historique). Si l'audit a changé depuis, la version restaurée est signalée périmée, à mettre à jour.
+
 **Rapport périmé.** Si l'audit change après la génération (validation ou refus d'une proposition, nouvelle analyse par l'IA), le rapport est conservé mais signalé comme **périmé**, avec l'invitation à le mettre à jour. Changer la langue de l'interface ne le rend pas périmé.
 
 **Exporter.**

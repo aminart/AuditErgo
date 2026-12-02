@@ -3,6 +3,9 @@ import type { ChoixModeles, Comparaison, Config, EtatAudit, FormulaireParametres
 
 export class ErreurApi extends Error {}
 
+/** Version précédente du rapport, gardée quand il a été remplacé */
+export type VersionRapport = { n: number; date: string; remplace_par: "generation" | "mise_a_jour" | "import" | "restauration"; ia: boolean; modifie: boolean; resume: string };
+
 export type ValeurRapport = string | number | string[] | number[];
 
 async function requete<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -110,5 +113,8 @@ export const api = {
     corps.append("langue", lg);
     return requete<Tache<Rapport>>(`/api/audits/${id}/rapport/mise-a-jour`, { method: "POST", body: corps });
   },
+  versionsRapport: (id: string) => requete<{ versions: VersionRapport[] }>(`/api/audits/${id}/rapport/versions`),
+  versionRapport: (id: string, n: number) => requete<Rapport>(`/api/audits/${id}/rapport/versions/${n}`),
+  restaurerVersion: (id: string, n: number) => requete<Rapport>(`/api/audits/${id}/rapport/versions/${n}/restaurer`, { method: "POST" }),
   rapportWordUrl: (id: string) => `/api/audits/${id}/rapport.docx`,
 };

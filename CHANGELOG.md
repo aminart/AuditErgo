@@ -15,6 +15,8 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
   accepter ou refuser (refusée, l'ancienne version revient et n'est plus modifiée ; une partie supprimée n'est pas
   reproposée).
 - **Mettre à jour un ancien rapport** exporté en HTML ou en Word : les exports embarquent le contenu du rapport.
+- **Versions précédentes du rapport** : chaque version remplacée (régénération, mise à jour, restauration) est
+  gardée, consultable en lecture seule et restaurable (30 dernières par audit).
 - Relecture : **« Garder ma saisie »** écarte un avis de l'IA qui diffère de la saisie ; « Reconsidérer » le
   rétablit.
 

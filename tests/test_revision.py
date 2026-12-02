@@ -208,3 +208,28 @@ def test_api_corrections_et_mise_a_jour(client, audit_xlsx):
 
     mauvais = client.post(f"{url}/mise-a-jour", data={"ia": "false"}, files={"fichier": ("x.html", b"<p>non</p>")})
     assert mauvais.status_code == 400 and "illisible" in mauvais.json()["detail"]
+
+
+def test_api_historique_des_versions(client, audit_xlsx):
+    e = deposer(client, audit_xlsx([CONSTAT_VALIDE, {**CONSTAT_VALIDE, "ecran": "Panier", "gravite": 4}])).json()
+    url = f"/api/audits/{e['id']}/rapport"
+    assert client.get(f"{url}/versions").json() == {"versions": []}
+    attendre(client, client.post(url, json={"ia": False, "langue": "fr"}).json())
+    client.patch(url, json={"chemin": "resume", "valeur": "Version 1 du designer."})
+    attendre(client, client.post(url, json={"ia": False, "langue": "fr"}).json())  # régénéré : v1 archivée
+    attendre(client, client.post(f"{url}/mise-a-jour", data={"ia": "false", "langue": "fr"}).json())
+
+    versions = client.get(f"{url}/versions").json()["versions"]
+    assert [v["remplace_par"] for v in versions] == ["mise_a_jour", "generation"]
+    assert versions[1]["resume"] == "Version 1 du designer." and versions[1]["modifie"]
+    assert client.get(f"{url}/versions/1").json()["resume"] == "Version 1 du designer."
+    assert client.get(f"{url}/versions/9").status_code == 404
+
+    r = client.post(f"{url}/versions/1/restaurer").json()
+    assert r["resume"] == "Version 1 du designer."
+    assert [v["remplace_par"] for v in client.get(f"{url}/versions").json()["versions"]] == ["restauration", "mise_a_jour"]
+    assert client.get(f"/api/audits/{e['id']}").json()["rapport"] == "a_jour"  # audit inchangé
+
+    # L'historique survit à une réouverture de l'audit
+    client.app.state.sessions.clear()
+    assert len(client.get(f"{url}/versions").json()["versions"]) == 2

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { api, type ValeurRapport } from "../api";
+import { api, type ValeurRapport, type VersionRapport } from "../api";
 import { demanderNotification, useSuiviTache } from "../suiviTache";
-import { LangueContext, useLangue, useT } from "../i18n";
+import { LangueContext, useLangue, useT, type Cle } from "../i18n";
 import type { Config, EtatAudit, Langue, Rapport } from "../types";
 import ChoixModele from "../components/ChoixModele";
 import { Alerte, Bouton, Icone, Lien, Progression, cx } from "../components/ui";
@@ -61,6 +61,15 @@ export default function PageRapport({ config, etat, rapport, setRapport, setEtat
   const [edition, setEdition] = useState(false);
   const [enregistre, setEnregistre] = useState(false);
   const entree = useRef<HTMLInputElement>(null);
+  // Historique des versions : liste (chargée avec le rapport) et version consultée en lecture seule
+  const [versions, setVersions] = useState<VersionRapport[]>([]);
+  const [voirVersions, setVoirVersions] = useState(false);
+  const [apercu, setApercu] = useState<{ n: number; date: string; r: Rapport } | null>(null);
+  useEffect(() => {
+    setApercu(null);
+    if (etat && etat.rapport !== "aucun" && rapport) api.versionsRapport(etat.id).then((v) => setVersions(v.versions)).catch(() => undefined);
+    else setVersions([]);
+  }, [etat?.id, rapport]); // eslint-disable-line
 
   // Rapport déjà généré (séance précédente, autre page) : rechargé depuis le serveur
   useEffect(() => {
@@ -118,6 +127,20 @@ export default function PageRapport({ config, etat, rapport, setRapport, setEtat
       setTimeout(() => setEnregistre(false), 1800);
     } catch (e) { setErreur((e as Error).message); }
   };
+  const voir = async (v: VersionRapport) => {
+    try { setApercu({ n: v.n, date: v.date, r: await api.versionRapport(etat.id, v.n) }); setEdition(false); window.scrollTo(0, 0); }
+    catch (e) { setErreur((e as Error).message); }
+  };
+  const restaurer = async (n: number) => {
+    if (!window.confirm(t("r.restaurer_confirmer"))) return;
+    try {
+      const r = await api.restaurerVersion(etat.id, n);
+      setApercu(null);
+      setRapport(r);
+      setEtat(await api.audit(etat.id, lg));
+    } catch (e) { setErreur((e as Error).message); }
+  };
+  const dateVersion = (d: string) => new Date(d).toLocaleString(lg, { dateStyle: "medium", timeStyle: "short" });
   const stem = etat.nom.replace(/\.xlsx$/i, "");
   const iaDispo = config.ia.active;
   const nbPropositions = actuel ? Object.keys(actuel.propositions ?? {}).length + (actuel.nouveaux?.length ?? 0) : 0;
@@ -143,7 +166,7 @@ export default function PageRapport({ config, etat, rapport, setRapport, setEtat
             <h1 className="nn-page-title">{t("r.titre")}</h1>
             <p className="mt-1 max-w-3xl text-sm text-texte-2">{t("r.intro")}</p>
           </div>
-          {actuel && (
+          {actuel && !apercu && (
             <div className="flex flex-wrap gap-2">
               <Bouton variante={edition ? "primaire" : "secondaire"} icone={edition ? "check" : "crayon"} disabled={!!etat.tache} onClick={() => setEdition(!edition)}>
                 {edition ? t("r.terminer") : t("r.modifier")}
@@ -151,21 +174,50 @@ export default function PageRapport({ config, etat, rapport, setRapport, setEtat
               <Bouton icone="imprimer" onClick={() => window.print()}>{t("r.imprimer")}</Bouton>
               <Bouton icone="html" onClick={exporterHtml}>{t("r.html")}</Bouton>
               <Lien variante="primaire" icone="word" href={api.rapportWordUrl(etat.id)} download={`${stem}_rapport.docx`}>{t("r.word")}</Lien>
+              {versions.length > 0 && (
+                <Bouton variante="discret" icone="historique" aria-expanded={voirVersions} onClick={() => setVoirVersions(!voirVersions)}>{t("r.versions", { n: versions.length })}</Bouton>
+              )}
             </div>
           )}
         </header>
 
         {erreur && <Alerte ton="danger">{erreur}</Alerte>}
+        {apercu && (
+          <Alerte ton="alerte" action={<span className="flex flex-wrap gap-1">
+            <Bouton variante="discret" className="text-xs" icone="rafraichir" disabled={!!etat.tache} onClick={() => restaurer(apercu.n)}>{t("r.restaurer_version")}</Bouton>
+            <Bouton variante="discret" className="text-xs" onClick={() => setApercu(null)}>{t("r.version_actuelle")}</Bouton>
+          </span>}>{t("r.apercu", { d: dateVersion(apercu.date) })}</Alerte>
+        )}
+        {voirVersions && !apercu && versions.length > 0 && (
+          <section className="carte p-4" aria-label={t("r.versions", { n: versions.length })}>
+            <p className="mb-3 text-sm text-texte-2">{t("r.versions_intro", { n: 30 })}</p>
+            <ul className="divide-y divide-bord">
+              {versions.map((v) => (
+                <li key={v.n} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5">
+                  <div className="min-w-0 flex-1 basis-80 text-sm">
+                    <div><span className="font-medium">{dateVersion(v.date)}</span>
+                      <span className="text-texte-3"> · {t(`r.version_${v.remplace_par}` as Cle)}{v.modifie ? ` · ${t("r.version_modifiee")}` : ""}</span></div>
+                    {v.resume && <p className="truncate text-texte-2">{v.resume}</p>}
+                  </div>
+                  <span className="flex shrink-0 gap-1">
+                    <Bouton variante="discret" className="text-xs" icone="oeil" onClick={() => voir(v)}>{t("r.voir")}</Bouton>
+                    <Bouton variante="discret" className="text-xs" icone="rafraichir" disabled={!!etat.tache} onClick={() => restaurer(v.n)}>{t("r.restaurer")}</Bouton>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {etat.tache?.nom === "ia" && <Alerte ton="ia">{t("r.analyse_en_cours")}</Alerte>}
         {!etat.ia && !actuel && !etat.tache && <Alerte ton="info">{t("r.conseil")}</Alerte>}
         {etat.a_valider > 0 && <Alerte ton="ia">{t("r.a_valider", { n: etat.a_valider })}</Alerte>}
-        {perime && actuel && <Alerte ton="alerte">{actuel.modifie ? t("r.perime_garde") : t("r.perime")}</Alerte>}
+        {perime && actuel && !apercu && <Alerte ton="alerte">{actuel.modifie ? t("r.perime_garde") : t("r.perime")}</Alerte>}
 
         {progression ? (
           <div className="carte p-5">
             <Progression fait={progression.fait} total={progression.total} libelle={t("r.progression", { f: progression.fait, n: progression.total || 2 })} />
           </div>
-        ) : (
+        ) : !apercu && (
           <div className="flex flex-wrap items-center gap-3">
             <ChoixModele compact />
             {actuel && (
@@ -181,21 +233,21 @@ export default function PageRapport({ config, etat, rapport, setRapport, setEtat
           </div>
         )}
 
-        {nbPropositions > 0 && (
+        {nbPropositions > 0 && !apercu && (
           <Alerte ton="ia" action={<Bouton variante="discret" className="text-xs" icone="check" onClick={() => modifier("", undefined, "tout_accepter")}>{t("r.tout_accepter")}</Bouton>}>
             {t("r.propositions", { n: nbPropositions })}
           </Alerte>
         )}
         {actuel?.mise_a_jour && !edition && <p className="text-xs text-texte-3">{t("r.maj_de", { d: new Date(actuel.mise_a_jour).toLocaleDateString(lg) })}</p>}
         {edition && <Alerte ton="info" titre={t("r.modifier")}>{t("r.edition_aide")}</Alerte>}
-        {actuel && !edition && actuel.modifie && <Alerte ton="ia">{t("r.modifie")}</Alerte>}
-        {actuel && !edition && (
+        {actuel && !edition && !apercu && actuel.modifie && <Alerte ton="ia">{t("r.modifie")}</Alerte>}
+        {actuel && !edition && !apercu && (
           actuel.erreur ? <Alerte ton="alerte">{t("r.erreur", { e: actuel.erreur })}</Alerte>
             : actuel.ia ? <Alerte ton="ok">{t("r.ok")}</Alerte> : <Alerte ton="info">{t("r.sans_ia")}</Alerte>
         )}
       </div>
 
-      {actuel && <RapportVue r={actuel} edition={edition} modifier={modifier} />}
+      {apercu ? <RapportVue r={apercu.r} exporte /> : actuel && <RapportVue r={actuel} edition={edition} modifier={modifier} />}
       <div aria-live="polite" className={cx("no-print fixed right-6 bottom-6 flex items-center gap-2 rounded-md bg-ok px-3.5 py-2 text-sm font-medium text-white shadow-lg transition-all dark:text-[#0f1a12]",
         enregistre ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0")}>
         <Icone nom="check" className="size-4" />{t("r.enregistre")}
