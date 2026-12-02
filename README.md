@@ -127,25 +127,24 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` ([versionnage sémantique](https://semve
 
 Publier une version :
 
-1. Vérifier que `CHANGELOG.md` décrit bien ce qui a changé, sous « Non publié ».
-2. `python scripts/bump_version.py minor` (ou `patch`, `major`, ou un numéro `1.2.0`) : met à jour `VERSION`, la version de l'interface et date la section du journal.
-3. Committer, fusionner sur `main`.
-4. Publier la release, au choix :
-   - **Depuis le poste, sans GitHub Actions (aucune minute consommée)** : voir ci-dessous, « Release locale ».
-   - **Par GitHub** : *Releases › Draft a new release*, tag **`vX.Y.Z`** (le même numéro que `VERSION`), coller la section du journal en description, *Publish release*. Le workflow « Build Windows exe » fabrique alors l'exe, vérifie qu'il démarre et le joint à la release sous le nom `AuditErgo-X.Y.Z.exe` (quelques minutes). Si le tag ne correspond pas à `VERSION`, il s'arrête avec un message.
+1. Vérifier que `CHANGELOG.md` décrit bien ce qui a changé, sous « Non publié ». Les PR de travail ne changent pas la version : leurs changements s'y accumulent.
+2. Une PR « Version X.Y.Z » : `python scripts/bump_version.py minor` (ou `patch`, `major`, ou un numéro) met à jour `VERSION`, la version de l'interface et date la section du journal.
+3. La fusionner sur `main` : c'est tout. Le workflow « Release » crée le tag **`vX.Y.Z`** et la release, avec la section du journal en description, puis y joint `AuditErgo-X.Y.Z.exe` et le zip Windows.
+
+Ne pas créer le tag ni la release à la main : un tag posé avant la fusion pointerait sur l'ancienne version. En secours (workflow échoué, release supprimée) : onglet *Actions › Release › Run workflow* publie la version de `main` si elle ne l'est pas déjà.
 
 À chaque push, le même workflow dépose l'exe en artefact `AuditErgo-windows` (onglet *Actions*), pour essayer une branche avant de publier.
 
-### Release locale (sans GitHub Actions)
+### Release locale (secours)
 
-`scripts/release.sh` fait sur le poste le travail du workflow : tests, fabrication de l'exe, vérification qu'il démarre, tag `vX.Y.Z`, puis release GitHub avec `AuditErgo-X.Y.Z.exe`, le zip `AuditErgo-X.Y.Z-windows.zip`, et en description la section du journal suivie de la liste des PR générée par GitHub.
+À n'utiliser que si GitHub Actions est indisponible : la release est normalement publiée à la fusion. `scripts/release.sh` fait sur le poste le travail du workflow : tests, fabrication de l'exe, vérification qu'il démarre, tag `vX.Y.Z`, puis release GitHub avec `AuditErgo-X.Y.Z.exe`, le zip `AuditErgo-X.Y.Z-windows.zip`, et en description la section du journal suivie de la liste des PR générée par GitHub.
 
 Prérequis, une seule fois, sur un PC Windows :
 
 1. [Git pour Windows](https://git-scm.com/download/win), qui fournit **Git Bash**, et [Python 3.10+](https://www.python.org/downloads/).
 2. [GitHub CLI](https://cli.github.com), puis `gh auth login` (compte GitHub, protocole HTTPS, connexion par le navigateur).
 
-Puis, à chaque version, après les étapes 1 à 3 ci-dessus, dans Git Bash à la racine du dépôt :
+Puis, après les étapes 1 et 2 ci-dessus et la fusion, si le workflow n'a pas publié la release, dans Git Bash à la racine du dépôt :
 
 ```bash
 git checkout main && git pull
