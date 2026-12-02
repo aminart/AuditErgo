@@ -5,7 +5,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from audit_ergo import parametres, studiodock_ia
+import studiodock_ia
+from audit_ergo import parametres
 
 
 def ecrire(defaut=None, apps=None):
