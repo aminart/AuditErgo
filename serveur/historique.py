@@ -24,7 +24,7 @@ RACINE_DEFAUT = historique_defaut()
 DESACTIVE = {"0", "non", "false", "off"}
 VERSION = 1
 CHAMPS = ["nom", "langue", "audit", "anomalies", "synthese", "ia", "nom_sortie", "rapport", "rapport_perime", "cree",
-          "reprises"]
+          "reprises", "decisions"]
 
 
 def maintenant():

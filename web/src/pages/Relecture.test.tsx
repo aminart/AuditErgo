@@ -186,6 +186,27 @@ describe("Décisions sur les propositions", () => {
     pasDeBouton("Prendre l'avis de l'IA");
   });
 
+  it("garder sa saisie écarte l'avis de l'IA, qui peut être reconsidéré", async () => {
+    const avecEcart = constat(2, { ia: avisIA, ecarts_ia: { critere: true, recommandation: false, gravite: false } });
+    const ignore = { ...avecEcart, ecarts_ia: { critere: false, recommandation: false, gravite: false }, avis_ignores: ["critere"], refus: { critere: ["1.2"] } };
+    serveur.route("POST", /\/api\/audits\/a1\/decisions$/, () => ({ corps: etat({ constats: [ignore] }) }));
+    render(<Ecran initial={etat({ constats: [avecEcart] })} />);
+
+    await userEvent.click(bouton("Garder ma saisie"));
+    expect(serveur.vers("POST", "/api/audits/a1/decisions")[0].corps).toEqual({
+      decisions: [{ ligne: 2, champ: "critere", action: "ignorer" }], langue: "fr",
+    });
+    expect(await screen.findByText("Avis de l'IA écarté : Critère")).toBeInTheDocument();
+    pasDeBouton("Garder ma saisie");
+    await userEvent.click(bouton("Reconsidérer"));
+    expect(serveur.vers("POST", "/api/audits/a1/decisions")[1].corps).toMatchObject({ decisions: [{ champ: "critere", action: "reconsiderer" }] });
+  });
+
+  it("les propositions refusées sont rappelées : elles ne reviendront pas", () => {
+    render(<Ecran initial={etat({ constats: [constat(2, { refus: { gravite: ["Élevée"] } })] })} />);
+    expect(screen.getByText("Refusé, ne sera pas reproposé : Gravité : Élevée")).toBeInTheDocument();
+  });
+
   it("une réponse arrivée après l'ouverture d'un autre audit ne l'écrase pas", async () => {
     const reponse = differe<{ corps: unknown }>();
     serveur.route("POST", /\/api\/audits\/a1\/decisions$/, () => reponse.promesse);

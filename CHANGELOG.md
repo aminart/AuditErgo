@@ -5,6 +5,31 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
 
 ## [Non publié]
 
+### Ajouté
+
+- **Rapport entièrement modifiable** : en plus des textes, les titres et intertitres, les informations de la page
+  de titre, l'impact et l'effort des chantiers, leurs thématiques traitées et leurs pistes, l'horizon des suites ;
+  chantiers, quick wins et suites s'ajoutent, se suppriment et se réordonnent. Le rapport Word suit.
+- **Mettre à jour le rapport** avec l'audit actuel au lieu de le régénérer : les textes du designer sont repris,
+  les nouveaux constats rattachés aux thématiques, et chaque passage réécrit par l'IA devient une proposition à
+  accepter ou refuser (refusée, l'ancienne version revient et n'est plus modifiée ; une partie supprimée n'est pas
+  reproposée).
+- **Mettre à jour un ancien rapport** exporté en HTML ou en Word : les exports embarquent le contenu du rapport.
+- Relecture : **« Garder ma saisie »** écarte un avis de l'IA qui diffère de la saisie ; « Reconsidérer » le
+  rétablit.
+
+### Modifié
+
+- Relecture : les décisions sur les propositions de l'IA sont gardées d'une analyse à l'autre (et d'une version
+  du fichier à l'autre). Une proposition refusée n'est plus reproposée : l'IA est informée du refus et cherche une
+  autre option. Validations, corrections et avis adoptés sont conservés.
+- **Export HTML identique au rapport affiché** : même thème (clair ou sombre), sommaire qui suit la lecture,
+  impression en clair ; il ne reprend plus les champs de saisie quand on exporte en mode édition.
+
+### Corrigé
+
+- Rapport en mode édition : la liste du niveau de maturité ne prend plus toute la largeur.
+
 ## [1.4.1] — 2026-11-21
 
 ### Modifié

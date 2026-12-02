@@ -134,6 +134,10 @@ export interface Constat {
   ia: Suggestion | null;
   /** Écarts encore ouverts entre la saisie du designer et l'avis de l'IA */
   ecarts_ia: { critere: boolean; recommandation: boolean; gravite: boolean } | null;
+  /** Avis de l'IA que le designer a écartés (« Ignorer ») : ils ne sont plus signalés */
+  avis_ignores?: string[];
+  /** Propositions refusées, par champ : signalées à l'IA et jamais reproposées lors des analyses suivantes */
+  refus?: Record<string, string[]>;
 }
 
 export interface Synthese {
@@ -242,6 +246,15 @@ export interface Rapport {
   langue: Langue;
   ia: boolean;
   erreur: string;
+  /** Titres et intertitres réécrits par le designer (clés de `libelles`) */
+  libelles_perso?: string[];
+  contexte_perso?: Record<string, string>;
+  /** Passages réécrits par l'IA lors d'une mise à jour : {chemin: texte d'avant}, à accepter ou refuser */
+  propositions?: Record<string, string | number | string[]>;
+  /** Parties (« recommandations.2 »…) ajoutées par l'IA lors d'une mise à jour, à accepter ou refuser */
+  nouveaux?: string[];
+  /** Date de la version précédente dont ce rapport est la mise à jour */
+  mise_a_jour?: string;
   modele: string;
   modifie: boolean;
   libelles: Record<string, string>;

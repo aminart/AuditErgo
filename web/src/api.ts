@@ -3,6 +3,8 @@ import type { ChoixModeles, Comparaison, Config, EtatAudit, FormulaireParametres
 
 export class ErreurApi extends Error {}
 
+export type ValeurRapport = string | number | string[] | number[];
+
 async function requete<T>(url: string, options: RequestInit = {}): Promise<T> {
   let reponse: Response;
   try {
@@ -90,7 +92,23 @@ export const api = {
   genererRapport: (id: string, ia: boolean, forcer: boolean, lg: Langue) =>
     requete<Tache<Rapport>>(`/api/audits/${id}/rapport`, json({ ia, forcer, langue: lg })),
   rapport: (id: string) => requete<Rapport>(`/api/audits/${id}/rapport`),
-  modifierRapport: (id: string, chemin: string, valeur: string | number | string[]) =>
-    requete<Rapport>(`/api/audits/${id}/rapport`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chemin, valeur }) }),
+  /** Correction du rapport (action « modifier ») ou autre action : ajouter, supprimer, monter, descendre,
+   * accepter / refuser une proposition de l'IA, tout_accepter */
+  modifierRapport: (id: string, chemin: string, valeur?: ValeurRapport, action = "modifier") =>
+    requete<Rapport>(`/api/audits/${id}/rapport`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chemin, valeur, action }) }),
+  /** Contenu rédigé du rapport (JSON), embarqué dans l'export HTML pour une mise à jour ultérieure */
+  contenuRapport: async (id: string) => {
+    const r = await fetch(`/api/audits/${id}/rapport/contenu`);
+    if (!r.ok) throw new ErreurApi(r.statusText);
+    return r.text();
+  },
+  /** Met à jour une version précédente (fichier exporté, ou à défaut le rapport actuel) avec l'audit actuel */
+  mettreAJourRapport: (id: string, fichier: File | null, ia: boolean, lg: Langue) => {
+    const corps = new FormData();
+    if (fichier) corps.append("fichier", fichier);
+    corps.append("ia", String(ia));
+    corps.append("langue", lg);
+    return requete<Tache<Rapport>>(`/api/audits/${id}/rapport/mise-a-jour`, { method: "POST", body: corps });
+  },
   rapportWordUrl: (id: string) => `/api/audits/${id}/rapport.docx`,
 };
