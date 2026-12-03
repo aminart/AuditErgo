@@ -5,6 +5,8 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
 
 ## [Non publié]
 
+## [1.5.0] — 2026-12-03
+
 ### Ajouté
 
 - **Rapport entièrement modifiable** : en plus des textes, les titres et intertitres, les informations de la page
@@ -14,7 +16,8 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
   les nouveaux constats rattachés aux thématiques, et chaque passage réécrit par l'IA devient une proposition à
   accepter ou refuser (refusée, l'ancienne version revient et n'est plus modifiée ; une partie supprimée n'est pas
   reproposée).
-- **Mettre à jour un ancien rapport** exporté en HTML ou en Word : les exports embarquent le contenu du rapport.
+- **Mettre à jour un ancien rapport** exporté en HTML ou en Word : les exports embarquent le contenu du rapport
+  (exports faits à partir de cette version seulement). L'export Word n'a été vérifié que dans LibreOffice.
 - **Versions précédentes du rapport** : chaque version remplacée (régénération, mise à jour, restauration) est
   gardée, consultable en lecture seule et restaurable (30 dernières par audit).
 - Relecture : **« Garder ma saisie »** écarte un avis de l'IA qui diffère de la saisie ; « Reconsidérer » le
