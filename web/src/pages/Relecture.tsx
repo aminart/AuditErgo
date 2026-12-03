@@ -86,7 +86,7 @@ function CelluleCompletee({ champ, libelle, c, decider, occupe, config }: {
           <div className="-mr-1.5 flex shrink-0">
             {!valide && <button disabled={occupe} title={t("c.valider")} aria-label={`${t("c.valider")} : ${libelle}`} onClick={() => decider([{ ligne: c.ligne, champ, action: "valider" }])} className={cx(action, "hover:text-ok")}><Icone nom="check" className="size-4" /></button>}
             <button disabled={occupe} title={t("c.modifier")} aria-label={`${t("c.modifier")} : ${libelle}`} onClick={() => setEdition(true)} className={action}><Icone nom="crayon" className="size-4" /></button>
-            <button disabled={occupe} title={comp.adopte ? t("c.revenir") : t("c.refuser")} aria-label={`${comp.adopte ? t("c.revenir") : t("c.refuser")} : ${libelle}`} onClick={() => decider([{ ligne: c.ligne, champ, action: "refuser" }])} className={cx(action, "hover:text-danger")}><Icone nom={comp.adopte ? "rafraichir" : "croix"} className="size-4" /></button>
+            <button disabled={occupe} title={comp.adopte ? t("c.revenir") : t("c.refuser_aide")} aria-label={`${comp.adopte ? t("c.revenir") : t("c.refuser")} : ${libelle}`} onClick={() => decider([{ ligne: c.ligne, champ, action: "refuser" }])} className={cx(action, "hover:text-danger")}><Icone nom={comp.adopte ? "rafraichir" : "croix"} className="size-4" /></button>
           </div>
         )}
       </div>
@@ -119,6 +119,9 @@ function CarteConstat({ c, config, decider, occupe }: { c: Constat; config: Conf
   const pire = c.anomalies.find((a) => a.niveau === "bloquant") ?? c.anomalies.find((a) => a.niveau === "avertissement");
   const [ouvert, setOuvert] = useState(false);
   const saisis = ["critere", "gravite", "recommandation"].filter((k) => !estVide(v[k]) && !c.completions[k]);
+  // Propositions refusées (hors avis écartés, rappelés à part) : elles ne reviendront pas
+  const refusees = Object.entries(c.refus ?? {}).filter(([k]) => !c.avis_ignores?.includes(k))
+    .map(([k, v]) => `${champs[k] ?? k} : ${v.map((x) => k === "gravite" ? texteGravite(Number(x) || null, config, x) : x).join(", ")}`);
   const ecarts = c.ecarts_ia && ia && !ia.erreur ? (["critere", "recommandation", "gravite"] as const).filter((k) => c.ecarts_ia![k]) : [];
 
   return (
@@ -176,12 +179,33 @@ function CarteConstat({ c, config, decider, occupe }: { c: Constat; config: Conf
                     <span className="font-medium">{proposition}</span>
                     {pourquoi && <p className="text-texte-2">{pourquoi}</p>}
                   </div>
-                  <Bouton variante="discret" className="shrink-0 text-xs" disabled={occupe} onClick={() => decider([{ ligne: c.ligne, champ: k, action: "adopter" }])}>
-                    <Icone nom="check" className="size-3.5" />{t("c.adopter")}
-                  </Bouton>
+                  <span className="flex shrink-0 gap-1">
+                    <Bouton variante="discret" className="text-xs" disabled={occupe} onClick={() => decider([{ ligne: c.ligne, champ: k, action: "adopter" }])}>
+                      <Icone nom="check" className="size-3.5" />{t("c.adopter")}
+                    </Bouton>
+                    <Bouton variante="discret" className="text-xs" disabled={occupe} title={t("c.ignorer_aide")} onClick={() => decider([{ ligne: c.ligne, champ: k, action: "ignorer" }])}>
+                      <Icone nom="croix" className="size-3.5" />{t("c.ignorer")}
+                    </Bouton>
+                  </span>
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {((c.avis_ignores?.length ?? 0) > 0 || refusees.length > 0) && (
+          <div className="mt-3 space-y-1 text-xs text-texte-3">
+            {(c.avis_ignores?.length ?? 0) > 0 && (
+              <p className="flex flex-wrap items-center gap-x-2">
+                <span>{t("c.ignores", { champs: c.avis_ignores!.map((k) => champs[k] ?? k).join(", ") })}</span>
+                {c.avis_ignores!.map((k) => (
+                  <button key={k} type="button" disabled={occupe} className="underline hover:text-texte" onClick={() => decider([{ ligne: c.ligne, champ: k, action: "reconsiderer" }])}>
+                    {t("c.reconsiderer")}{c.avis_ignores!.length > 1 ? ` (${champs[k] ?? k})` : ""}
+                  </button>
+                ))}
+              </p>
+            )}
+            {refusees.length > 0 && <p>{t("c.refus", { liste: refusees.join(" ; ") })}</p>}
           </div>
         )}
 

@@ -1,0 +1,418 @@
+{
+ "langue": "fr",
+ "ia": true,
+ "erreur": "",
+ "modele": "mistral-test",
+ "modifie": false,
+ "libelles": {
+  "titre": "Rapport d'audit ergonomique",
+  "sous_titre": "Synthèse et recommandations",
+  "produit": "Produit / interface",
+  "version": "Version",
+  "client": "Client / équipe",
+  "cible": "Utilisateurs cibles",
+  "plateforme": "Plateforme",
+  "parcours": "Parcours audités",
+  "designer": "Auditeur",
+  "date": "Date de l'audit",
+  "referentiel": "Référentiel",
+  "s1": "Synthèse générale",
+  "en_bref": "L'essentiel",
+  "maturite": "Niveau de maturité UX",
+  "maturite_niveau": "Niveau {n} sur 5 : {l}",
+  "chiffres": "Chiffres clés",
+  "nb_constats": "Constats",
+  "nb_problemes": "Problèmes",
+  "nb_points_forts": "Points forts",
+  "nb_ecrans": "Écrans concernés",
+  "par_gravite": "Problèmes par gravité",
+  "non_renseignee": "Non renseignée",
+  "forts": "Principaux points forts",
+  "faiblesses": "Principales faiblesses",
+  "recurrents": "Problèmes récurrents",
+  "impact": "Impact sur les utilisateurs et leurs activités",
+  "s2": "Problèmes UX principaux",
+  "s2_intro": "Les {n} problèmes relevés sont regroupés en {t} thématiques, de la plus pénalisante à la moins pénalisante (nombre de problèmes pondéré par leur gravité).",
+  "theme": "Thématique",
+  "gravite_max": "Gravité max.",
+  "tendance": "Tendance",
+  "recurrent": "Récurrent",
+  "isole": "Isolé",
+  "meta_theme": "{n} problème(s) · {e} écran(s) · gravité max. : {g} · {t}",
+  "criteres": "Critères ergonomiques concernés",
+  "observes": "Problèmes observés",
+  "pourquoi": "Pourquoi l'expérience est dégradée",
+  "consequences": "Conséquences",
+  "representatifs": "Constats représentatifs",
+  "ref": "Réf.",
+  "ecran": "Écran",
+  "constat": "Constat",
+  "gravite": "Gravité",
+  "critere": "Critère",
+  "tendances": "Tendances récurrentes et cas isolés",
+  "tendances_rec": "Tendances récurrentes : thématiques présentes sur plusieurs écrans.",
+  "tendances_iso": "Cas isolés : thématiques ponctuelles, limitées à un écran. Les plus graves sont à traiter même s'ils sont ponctuels.",
+  "aucun_rec": "Aucune thématique récurrente.",
+  "aucun_iso": "Aucun cas isolé.",
+  "n_problemes": "{n} problème(s)",
+  "n_ecrans": "{n} écran(s)",
+  "s3": "Recommandations UX et UI",
+  "s3_intro": "Plutôt que des corrections écran par écran, les recommandations ci-dessous sont les grands chantiers à engager. Elles sont classées par impact attendu.",
+  "rang": "Priorité",
+  "chantier": "Chantier",
+  "effort": "Effort",
+  "themes_traites": "Thématiques traitées",
+  "objectif": "Objectif",
+  "importance": "Pourquoi c'est important",
+  "benefices": "Bénéfices attendus",
+  "resout": "Problèmes résolus",
+  "pistes": "Recommandations issues des constats",
+  "s4": "Prochaines étapes",
+  "qw": "Quick wins",
+  "qw_intro": "Améliorations rapides à mettre en œuvre, avec un faible effort de développement et une valeur immédiate pour les utilisateurs.",
+  "qw_candidats": "Candidats proposés d'après la gravité et le type de recommandation : effort à confirmer avec l'équipe de développement.",
+  "action": "Action",
+  "valeur": "Valeur immédiate",
+  "constats_lies": "Constats",
+  "mlt": "Recommandations à moyen et long terme",
+  "horizon": "Horizon",
+  "horizon.moyen": "Moyen terme (3 à 6 mois)",
+  "horizon.long": "Long terme (au-delà de 6 mois)",
+  "demarche": "Démarche d'amélioration continue",
+  "annexes": "Annexes",
+  "methode": "Méthode",
+  "methode_texte": "Audit heuristique fondé sur le référentiel de critères ergonomiques (version {v}). Chaque constat est rattaché à un critère et évalué sur une échelle de gravité à quatre niveaux.",
+  "echelle_gravite": "Échelle de gravité",
+  "echelle_maturite": "Échelle de maturité",
+  "regle_maturite": "Niveau indicatif, calculé sans IA : 1 si au moins 3 problèmes critiques, ou un problème critique et 40 % de problèmes élevés ou critiques ; 2 si un problème critique ou 40 % de problèmes élevés ou critiques ; 3 à partir de 20 % ; 4 en dessous ; 5 sans problème élevé ni critique. L'analyse peut l'ajuster d'un niveau au plus, en le justifiant.",
+  "redaction_ia": "Rédaction assistée par l'IA ({m}) à partir des constats de l'audit : à relire avant diffusion.",
+  "redaction_sans_ia": "Rapport généré sans IA : les faits sont complets, les passages surlignés sont à rédiger.",
+  "erreur_ia": "L'IA n'a pas pu rédiger toutes les parties ({e}) : les passages surlignés sont à rédiger.",
+  "liste": "Liste des problèmes",
+  "points_forts_releves": "Points forts relevés",
+  "a_rediger": "[À rédiger]",
+  "autres": "Autres constats",
+  "autres_desc": "Constats que l'analyse n'a rattachés à aucune thématique.",
+  "non_classes": "Constats sans critère",
+  "desc_auto": "{n} problème(s) relevé(s) sur : {ecrans}.",
+  "resume_auto": "L'audit de {p} compte {n} problème(s) et {f} point(s) fort(s), sur {e} écran(s). {g} problème(s) sont de gravité élevée ou critique. Les thématiques les plus pénalisantes sont : {t}.",
+  "le_produit": "l'interface",
+  "faiblesse_auto": "{t} : {n} problème(s), gravité max. {g}",
+  "recurrent_auto": "{t} : {e} écrans concernés",
+  "chantier_auto": "Traiter : {t}",
+  "resout_auto": "{n} problème(s) de la thématique « {t} » (gravité max. {g}).",
+  "impact.fort": "Fort",
+  "impact.moyen": "Moyen",
+  "impact.modere": "Modéré",
+  "effort.faible": "Faible",
+  "effort.moyen": "Moyen",
+  "effort.eleve": "Élevé",
+  "page": "Page",
+  "impact_court": "Impact"
+ },
+ "libelles_perso": [],
+ "contexte_perso": {},
+ "propositions": {},
+ "nouveaux": [],
+ "mise_a_jour": "",
+ "maturites": [
+  {
+   "niveau": 1,
+   "libelle": "Initiale",
+   "definition": "Des blocages empêchent de réaliser des tâches clés."
+  },
+  {
+   "niveau": 2,
+   "libelle": "Fragile",
+   "definition": "Les tâches aboutissent, mais au prix d'obstacles sérieux et fréquents."
+  },
+  {
+   "niveau": 3,
+   "libelle": "Intermédiaire",
+   "definition": "Les bases sont en place ; des problèmes notables subsistent sur plusieurs parcours."
+  },
+  {
+   "niveau": 4,
+   "libelle": "Maîtrisée",
+   "definition": "Expérience globalement fluide ; les problèmes restants sont limités."
+  },
+  {
+   "niveau": 5,
+   "libelle": "Exemplaire",
+   "definition": "Expérience cohérente et efficace ; seuls des ajustements mineurs restent."
+  }
+ ],
+ "gravites": [
+  {
+   "niveau": 1,
+   "libelle": "Faible",
+   "definition": "Problème non critique ou question générale sur le produit."
+  },
+  {
+   "niveau": 2,
+   "libelle": "Moyenne",
+   "definition": "Problème non critique et limité (pas de perte de données ni de panne) ; un contournement simple existe."
+  },
+  {
+   "niveau": 3,
+   "libelle": "Élevée",
+   "definition": "Problème sérieux qui gêne l'utilisation ou empêche de poursuivre la tâche normalement ; le contournement est difficile."
+  },
+  {
+   "niveau": 4,
+   "libelle": "Critique",
+   "definition": "La tâche ne peut pas être accomplie (blocage, perte de données) : à corriger avant la mise en production."
+  }
+ ],
+ "impacts": [
+  "fort",
+  "moyen",
+  "modere"
+ ],
+ "efforts": [
+  "faible",
+  "moyen",
+  "eleve"
+ ],
+ "horizons": [
+  "moyen",
+  "long"
+ ],
+ "faits": {
+  "contexte": {
+   "produit": "Boutique en ligne",
+   "langue": "fr",
+   "version_template": "2.0",
+   "version_referentiel": "1.0-proposition"
+  },
+  "problemes": [
+   {
+    "cle": "C1",
+    "ref": "#5",
+    "ecran": "Paiement",
+    "constat": "Aucun indicateur de chargement après le clic sur « Payer ».",
+    "critere": "GUI-03",
+    "critere_libelle": "GUI-03 – Feedback immédiat (Immediate Feedback)",
+    "gravite": 3,
+    "recommandation": "Afficher un indicateur dans le bouton « Payer ».",
+    "type_reco": ""
+   },
+   {
+    "cle": "C2",
+    "ref": "#6",
+    "ecran": "Panier",
+    "constat": "La suppression d'un article se fait sans confirmation ni annulation.",
+    "critere": "ERR-03",
+    "critere_libelle": "ERR-03 – Correction des erreurs (Error Correction)",
+    "gravite": 4,
+    "recommandation": "Proposer « Annuler » après la suppression.",
+    "type_reco": ""
+   },
+   {
+    "cle": "C3",
+    "ref": "#7",
+    "ecran": "Inscription",
+    "constat": "Le format de la date de naissance n'est pas indiqué.",
+    "critere": "GUI-01",
+    "critere_libelle": "GUI-01 – Incitation (Prompting)",
+    "gravite": 2,
+    "recommandation": "Indiquer le format JJ/MM/AAAA sous le champ.",
+    "type_reco": ""
+   },
+   {
+    "cle": "C4",
+    "ref": "#8",
+    "ecran": "Paiement",
+    "constat": "Le message « Erreur 402 » s'affiche sans explication.",
+    "critere": "ERR-02",
+    "critere_libelle": "ERR-02 – Qualité des messages d'erreur (Quality of Error Messages)",
+    "gravite": 3,
+    "recommandation": "Expliquer la cause du refus et la marche à suivre.",
+    "type_reco": ""
+   },
+   {
+    "cle": "C5",
+    "ref": "#9",
+    "ecran": "Accueil",
+    "constat": "Le menu mélange catégories de produits et pages de service.",
+    "critere": "GUI-02",
+    "critere_libelle": "GUI-02 – Groupement / distinction entre items (Grouping / Distinction between Items)",
+    "gravite": 1,
+    "recommandation": "Séparer les catégories des pages de service.",
+    "type_reco": ""
+   }
+  ],
+  "points_forts": [
+   {
+    "ref": "#10",
+    "ecran": "Fiche produit",
+    "constat": "Les photos produit sont zoomables."
+   }
+  ],
+  "gravites": {
+   "3": 2,
+   "4": 1,
+   "2": 1,
+   "1": 1
+  },
+  "ecrans": [
+   "Accueil",
+   "Inscription",
+   "Paiement",
+   "Panier"
+  ],
+  "graves": 3,
+  "version_referentiel": "1.0-proposition",
+  "maturite_indicative": 1
+ },
+ "resume": "L'audit révèle des faiblesses dans le paiement.",
+ "maturite": 2,
+ "maturite_justification": "Peu de problèmes.",
+ "points_forts": [
+  "Photos zoomables"
+ ],
+ "faiblesses": [
+  "Erreurs opaques"
+ ],
+ "recurrents": [
+  "Manque de retour"
+ ],
+ "impact": "Des abandons de panier.",
+ "themes": [
+  {
+   "titre": "Gestion des erreurs",
+   "description": "Erreurs mal expliquées.",
+   "pourquoi": "L'utilisateur ne comprend pas.",
+   "consequences": "Abandon du paiement.",
+   "problemes": [
+    "C2",
+    "C4"
+   ],
+   "ecrans": [
+    "Paiement",
+    "Panier"
+   ],
+   "gravite_max": 4,
+   "poids": 12,
+   "recurrent": true,
+   "criteres": [
+    {
+     "code": "ERR-03",
+     "libelle": "ERR-03 – Correction des erreurs (Error Correction)"
+    },
+    {
+     "code": "ERR-02",
+     "libelle": "ERR-02 – Qualité des messages d'erreur (Quality of Error Messages)"
+    }
+   ]
+  },
+  {
+   "titre": "Retour d'information",
+   "description": "Pas de retour.",
+   "pourquoi": "État du système invisible.",
+   "consequences": "Doubles clics.",
+   "problemes": [
+    "C1",
+    "C3"
+   ],
+   "ecrans": [
+    "Inscription",
+    "Paiement"
+   ],
+   "gravite_max": 3,
+   "poids": 6,
+   "recurrent": true,
+   "criteres": [
+    {
+     "code": "GUI-03",
+     "libelle": "GUI-03 – Feedback immédiat (Immediate Feedback)"
+    },
+    {
+     "code": "GUI-01",
+     "libelle": "GUI-01 – Incitation (Prompting)"
+    }
+   ]
+  },
+  {
+   "titre": "Autres constats",
+   "description": "Constats que l'analyse n'a rattachés à aucune thématique.",
+   "pourquoi": "",
+   "consequences": "",
+   "problemes": [
+    "C5"
+   ],
+   "ecrans": [
+    "Accueil"
+   ],
+   "gravite_max": 1,
+   "poids": 1,
+   "recurrent": false,
+   "criteres": [
+    {
+     "code": "GUI-02",
+     "libelle": "GUI-02 – Groupement / distinction entre items (Grouping / Distinction between Items)"
+    }
+   ]
+  }
+ ],
+ "cas_isoles": [
+  2
+ ],
+ "recommandations": [
+  {
+   "titre": "Refondre la gestion des erreurs",
+   "objectif": "O2",
+   "importance": "I2",
+   "benefices": "B2",
+   "problemes_resolus": "P2",
+   "themes": [
+    0
+   ],
+   "nb_problemes": 2,
+   "impact": "fort",
+   "effort": "moyen",
+   "pistes": []
+  },
+  {
+   "titre": "Harmoniser les retours",
+   "objectif": "O1",
+   "importance": "I1",
+   "benefices": "B1",
+   "problemes_resolus": "P1",
+   "themes": [
+    1
+   ],
+   "nb_problemes": 2,
+   "impact": "moyen",
+   "effort": "faible",
+   "pistes": []
+  }
+ ],
+ "quick_wins": [
+  {
+   "titre": "Indicateur sur « Payer »",
+   "description": "D",
+   "valeur": "Moins de doubles clics",
+   "problemes": [
+    "C1"
+   ]
+  }
+ ],
+ "quick_wins_candidats": false,
+ "suites": [
+  {
+   "titre": "Tests utilisateurs",
+   "horizon": "moyen",
+   "description": "Paiement"
+  },
+  {
+   "titre": "Design system",
+   "horizon": "long",
+   "description": "Composants"
+  }
+ ],
+ "demarche": [
+  "Mesurer",
+  "Réauditer"
+ ]
+}
