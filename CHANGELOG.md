@@ -10,6 +10,42 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
 - `studiodock_ia` n'est plus copié dans l'app : il vient du paquet partagé `studiodock-contrat` (Studio Dock),
   ce qui apporte `transcription()` et `intervenants()`. Workflow « Mises à jour de la suite » : chaque jour, PR
   automatique si Night Navy ou ce contrat ont une nouvelle version (tests passés, sans changement de version).
+- Publication automatique : fusionner sur `main` une PR qui change de version (`scripts/bump_version.py`) crée le
+  tag, la release (notes tirées du CHANGELOG) et y joint les fichiers de l'app. Les autres PR ne publient rien.
+
+### Retiré
+
+- `scripts/release.sh` (release depuis le poste) : la release se publie toute seule à la fusion, comme pour les
+  autres apps de la suite.
+## [1.5.0] — 2026-12-03
+
+### Ajouté
+
+- **Rapport entièrement modifiable** : en plus des textes, les titres et intertitres, les informations de la page
+  de titre, l'impact et l'effort des chantiers, leurs thématiques traitées et leurs pistes, l'horizon des suites ;
+  chantiers, quick wins et suites s'ajoutent, se suppriment et se réordonnent. Le rapport Word suit.
+- **Mettre à jour le rapport** avec l'audit actuel au lieu de le régénérer : les textes du designer sont repris,
+  les nouveaux constats rattachés aux thématiques, et chaque passage réécrit par l'IA devient une proposition à
+  accepter ou refuser (refusée, l'ancienne version revient et n'est plus modifiée ; une partie supprimée n'est pas
+  reproposée).
+- **Mettre à jour un ancien rapport** exporté en HTML ou en Word : les exports embarquent le contenu du rapport
+  (exports faits à partir de cette version seulement). L'export Word n'a été vérifié que dans LibreOffice.
+- **Versions précédentes du rapport** : chaque version remplacée (régénération, mise à jour, restauration) est
+  gardée, consultable en lecture seule et restaurable (30 dernières par audit).
+- Relecture : **« Garder ma saisie »** écarte un avis de l'IA qui diffère de la saisie ; « Reconsidérer » le
+  rétablit.
+
+### Modifié
+
+- Relecture : les décisions sur les propositions de l'IA sont gardées d'une analyse à l'autre (et d'une version
+  du fichier à l'autre). Une proposition refusée n'est plus reproposée : l'IA est informée du refus et cherche une
+  autre option. Validations, corrections et avis adoptés sont conservés.
+- **Export HTML identique au rapport affiché** : même thème (clair ou sombre), sommaire qui suit la lecture,
+  impression en clair ; il ne reprend plus les champs de saisie quand on exporte en mode édition.
+
+### Corrigé
+
+- Rapport en mode édition : la liste du niveau de maturité ne prend plus toute la largeur.
 
 ## [1.4.1] — 2026-11-21
 

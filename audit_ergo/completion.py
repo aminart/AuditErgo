@@ -7,7 +7,7 @@ comme « à valider ».
 Les valeurs écrites dans les cellules suivent la langue du fichier (pour rester cohérentes avec ses listes
 déroulantes) ; les explications suivent la langue choisie dans l'application.
 """
-from .i18n import TYPES, TYPES_RECO, ajouter, libelle_gravite, lire_type, t
+from .i18n import TYPES, TYPES_RECO, ajouter, libelle_gravite, lire_gravite, lire_type, t
 from .suggestion import ErreurSuggestion
 
 IA, AUTO = "ia", "auto"  # origine d'une valeur : proposée par l'IA, ou déduite sans IA
@@ -16,6 +16,8 @@ VALIDE = "valide"  # proposition relue dans l'application : validée telle quell
 SI_COLONNE = {"type", "type_reco"}
 
 ajouter({
+    "compl.reprise": {"fr": "Décision du designer conservée lors de la réanalyse.",
+                      "en": "Designer's decision kept when the audit was re-analysed."},
     "compl.adopte": {"fr": "Avis de l'IA adopté par le designer (sa saisie précédente : {avant}).",
                      "en": "AI opinion adopted by the designer (previous entry: {avant})."},
     "compl.type": {"fr": "Type par défaut : un constat sans type est considéré comme un problème.",
@@ -169,3 +171,112 @@ def decider(audit, ligne, champ, action, valeur=None):
         constat.valeurs[champ] = nouvelle
     else:
         raise ValueError(f"Action inconnue : {action}")
+
+
+# --- Décisions mémorisées d'une analyse à l'autre ----------------------------------------------------------
+#
+# Une nouvelle analyse (ou une nouvelle version du fichier) relit l'audit depuis le fichier : sans mémoire, les
+# propositions refusées reviendraient et les validations seraient perdues. Les décisions du designer sont donc
+# gardées à part, par constat (reconnu à son texte et à son écran, pas à sa ligne, qui peut changer d'une
+# version à l'autre) : {cle_constat: {champ: {"valeur": ..., "adopte": {champ: valeur}, "refuses": [...]}}}.
+#   - « valeur » : proposition validée ou corrigée, remise dans la cellule si l'IA la remplit de nouveau ;
+#   - « adopte » : avis de l'IA adopté à la place de la saisie, adopté de nouveau ;
+#   - « refuses » : propositions refusées (ou avis ignorés) : signalées à l'IA, jamais reproposées.
+
+ECARTS = ("critere", "recommandation", "gravite")  # avis de l'IA qui peuvent différer de la saisie du designer
+
+
+def cle_constat(c):
+    texte = lambda v: " ".join(str(v or "").split()).lower()  # noqa: E731
+    return f"{texte(c['ecran'])}\x1f{texte(c['constat'])}"
+
+
+def meme_valeur(champ, a, b, ref=None):
+    """Deux valeurs d'un champ désignent-elles la même chose ? (« GUI-03 » et son libellé, « 3 » et « Élevée »…)"""
+    if champ == "critere" and ref is not None:
+        ca, cb = ref.trouver_critere(a), ref.trouver_critere(b)
+        if ca or cb:
+            return ca == cb
+    if champ == "gravite":
+        ga, gb = lire_gravite(a), lire_gravite(b)
+        if ga or gb:
+            return ga == gb
+    return " ".join(str(a or "").split()).lower() == " ".join(str(b or "").split()).lower()
+
+
+def avis_ia(r, champ):
+    """Valeur que l'IA défend pour un champ (son critère, sa recommandation, sa gravité), ou None."""
+    if r is None or isinstance(r, ErreurSuggestion):
+        return None
+    return {"critere": r.code, "recommandation": r.reco_a_retenir or None, "gravite": r.gravite}.get(champ)
+
+
+def est_refuse(memo, constat, champ, valeur, ref=None):
+    d = (memo or {}).get(cle_constat(constat), {}).get(champ, {})
+    return valeur is not None and any(meme_valeur(champ, valeur, x, ref) for x in d.get("refuses", []))
+
+
+def noter(memo, constat, champ, action, proposee=None, finale=None, adoptees=None, ref=None):
+    """Mémorise la décision du designer sur un champ d'un constat (voir plus haut)."""
+    entree = memo.setdefault(cle_constat(constat), {})
+    d = entree.setdefault(champ, {})
+    refuses = d.setdefault("refuses", [])
+    if action in ("valider", "modifier"):
+        if "adopte" in d:  # avis adopté puis corrigé : la correction est adoptée à son tour
+            d["adopte"][champ] = finale
+        else:
+            d["valeur"] = finale
+    elif action == "refuser":
+        d.pop("valeur", None)
+        if proposee is not None and not any(meme_valeur(champ, proposee, x, ref) for x in refuses):
+            refuses.append(str(proposee))
+    elif action == "revenir":  # retour à la saisie du designer après avoir adopté l'avis de l'IA
+        d.pop("adopte", None)
+    elif action == "adopter":
+        d["adopte"] = dict(adoptees or {})
+    elif action == "ignorer":
+        if proposee is not None and not any(meme_valeur(champ, proposee, x, ref) for x in refuses):
+            refuses.append(str(proposee))
+    elif action == "reconsiderer":
+        d["refuses"] = [x for x in refuses if not meme_valeur(champ, proposee, x, ref)]
+    for k in [k for k, v in entree.items() if not v.get("refuses") and "valeur" not in v and "adopte" not in v]:
+        del entree[k]
+    if not entree:
+        del memo[cle_constat(constat)]
+
+
+def refus_par_ligne(audit, memo, ref=None):
+    """{ligne: {champ: [valeurs refusées]}} : ce que l'IA ne doit pas reproposer pour chaque constat."""
+    resultat = {}
+    for c in audit.constats:
+        e = (memo or {}).get(cle_constat(c))
+        refus = {champ: d["refuses"] for champ, d in (e or {}).items() if d.get("refuses")}
+        if refus:
+            resultat[c.ligne] = refus
+    return resultat
+
+
+def appliquer_decisions(audit, memo, ref=None, langue="fr"):
+    """Après une nouvelle analyse : retire les propositions déjà refusées, remet les valeurs validées ou corrigées
+    et adopte de nouveau les avis adoptés. Une cellule remplie par le designer dans le fichier n'est pas touchée."""
+    if not memo:
+        return
+    for c in audit.constats:
+        entree = memo.get(cle_constat(c))
+        if not entree:
+            continue
+        for champ, d in entree.items():
+            ajouts = audit.completions.get(c.ligne, {})
+            comp = ajouts.get(champ)
+            if comp and comp[1] != VALIDE and any(meme_valeur(champ, comp[0], x, ref) for x in d.get("refuses", [])):
+                del ajouts[champ]
+                c.valeurs[champ] = None
+                if not ajouts:
+                    audit.completions.pop(c.ligne, None)
+                comp = None
+            if "valeur" in d and not _vide(d["valeur"]) and (comp is not None or _vide(c[champ])):
+                audit.completions.setdefault(c.ligne, {})[champ] = (d["valeur"], VALIDE, t("compl.reprise", langue))
+                c.valeurs[champ] = d["valeur"]
+                audit.colonnes.setdefault(champ, None)
+            if d.get("adopte") and any(not meme_valeur(k, c[k], v, ref) for k, v in d["adopte"].items()):
+                adopter(audit, c.ligne, d["adopte"], t("compl.reprise", langue))

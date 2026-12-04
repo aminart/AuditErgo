@@ -2,6 +2,7 @@
 
 Les audits déposés sont enregistrés sur ce poste (voir `historique.py`) et se rouvrent après un redémarrage.
 """
+import copy
 import io
 import threading
 import uuid
@@ -19,10 +20,11 @@ from pydantic import BaseModel, Field
 from audit_ergo import ErreurLecture, Referentiel, parametres, relire
 from audit_ergo.cache import CacheSuggestions
 from audit_ergo.chemins import ressources
-from audit_ergo.completion import adopter, decider
+from audit_ergo.completion import ECARTS, adopter, avis_ia, decider, noter
 from audit_ergo.controles import controler
 from audit_ergo.export import exporter
 from audit_ergo.i18n import LANGUES, langue_defaut, libelle_gravite, lire_gravite, t
+from audit_ergo import revision
 from audit_ergo.rapport import ecrire_docx, faits, maturite_indicative, rediger
 from audit_ergo.suggestion import (FICHIER_ENV, ErreurSuggestion, client_ou_none, connexion, est_locale,
                                    ia_configuree, suggerer)
@@ -38,6 +40,7 @@ WEB = RACINE / "web" / "dist"
 TEMPLATES = {"fr": RACINE / "template" / "Audit_ergonomique_FR.xlsx", "en": RACINE / "template" / "Ergonomic_audit_EN.xlsx"}
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+MAX_VERSIONS = 30  # versions précédentes du rapport gardées par audit
 TAILLE_MAX = 30 * 1024 * 1024  # un audit Excel, même avec des captures, reste bien en dessous
 
 MESSAGES = {
@@ -86,6 +89,10 @@ MESSAGES = {
     "sans_ia": ("IA indisponible : vérifiez la connexion au modèle.", "AI unavailable: check the model connection."),
     "vide": ("Le constat est vide.", "The finding is empty."),
     "pas_de_rapport": ("Générez d'abord le rapport.", "Generate the report first."),
+    "version_inconnue": ("Version du rapport introuvable.", "Report version not found."),
+    "version_illisible": ("Version précédente illisible : {e} Utilisez un rapport exporté en HTML ou en Word par "
+                          "AuditErgo.", "Previous version unreadable: {e} Use a report exported as HTML or Word by "
+                          "AuditErgo."),
     "occupe": ("Une analyse est en cours sur cet audit : attendez qu'elle se termine.",
                "An analysis is running on this audit: wait until it ends."),
 }
@@ -118,6 +125,9 @@ class Session:
     rapport: object = None
     rapport_perime: bool = False  # l'audit a changé depuis la génération du rapport
     reprises: dict = field(default_factory=dict)  # avis de l'IA gardés d'une version précédente du fichier
+    decisions: dict = field(default_factory=dict)  # décisions du designer, gardées d'une analyse à l'autre
+    # Versions précédentes du rapport, la plus récente d'abord : [{"date", "origine", "rapport"}]
+    versions_rapport: list = field(default_factory=list)
     tache: object = None  # Tache (analyse par l'IA ou rédaction du rapport) en cours sur cet audit ; non enregistrée
     verrou: threading.RLock = field(default_factory=threading.RLock)
 
@@ -132,32 +142,6 @@ class Session:
     @property
     def stem(self):
         return Path(self.nom).stem
-
-
-# Parties du rapport que le designer peut modifier dans l'application
-TEXTES_RAPPORT = {"resume", "maturite_justification", "impact"}
-LISTES_RAPPORT = {"points_forts", "faiblesses", "recurrents", "demarche"}
-OBJETS_RAPPORT = {"themes": {"titre", "description", "pourquoi", "consequences"},
-                  "recommandations": {"titre", "objectif", "importance", "benefices", "problemes_resolus"},
-                  "quick_wins": {"titre", "description", "valeur"},
-                  "suites": {"titre", "description"}}
-
-
-def modifier_rapport(r, chemin, valeur):
-    """Applique une modification du designer : « resume », « points_forts », « themes.0.description »…"""
-    parties = chemin.split(".")
-    if len(parties) == 1 and parties[0] in TEXTES_RAPPORT and isinstance(valeur, str):
-        setattr(r, parties[0], valeur.strip())
-    elif len(parties) == 1 and parties[0] in LISTES_RAPPORT and isinstance(valeur, list):
-        setattr(r, parties[0], [str(v).strip() for v in valeur if str(v).strip()])
-    elif chemin == "maturite" and valeur in (1, 2, 3, 4, 5):
-        r.maturite = valeur
-    elif (len(parties) == 3 and parties[0] in OBJETS_RAPPORT and parties[2] in OBJETS_RAPPORT[parties[0]]
-          and parties[1].isdigit() and int(parties[1]) < len(getattr(r, parties[0])) and isinstance(valeur, str)):
-        setattr(getattr(r, parties[0])[int(parties[1])], parties[2], valeur.strip())
-    else:
-        raise ValueError(f"Modification refusée : {chemin}")
-    r.modifie = True
 
 
 DELAI_TEST = 30.0  # secondes : le test de l'écran Réglages ne doit pas faire attendre 10 minutes
@@ -343,7 +327,8 @@ def creer_app(ref=None, historique=None):
 
     def analyser(s, cl=None, progression=None, forcer=False, remplir=True):
         audit, anomalies, synthese, sortie, ia = relire(s.entree, s.sortie, ref, cl, progression, forcer, remplir,
-                                                        s.langue, s.reprises if cl is not None else None)
+                                                        s.langue, s.reprises if cl is not None else None,
+                                                        s.decisions)
         if cl is not None:
             s.reprises = {}
         s.audit, s.anomalies, s.synthese, s.ia = audit, anomalies, synthese, ia
@@ -667,7 +652,7 @@ def creer_app(ref=None, historique=None):
     class Decision(BaseModel):
         ligne: int
         champ: str
-        action: str  # valider, modifier, refuser
+        action: str  # valider, modifier, refuser, adopter, ignorer, reconsiderer
         valeur: str | None = None
 
     class Decisions(BaseModel):
@@ -694,6 +679,29 @@ def creer_app(ref=None, historique=None):
         constat = next(c for c in s.audit.constats if c.ligne == ligne)
         avant = ser.valeur(constat.valeurs.get(champ))
         adopter(s.audit, ligne, valeurs, t("compl.adopte", lg, avant=avant if avant not in (None, "") else "—"))
+        return valeurs
+
+    def appliquer(s, dec, lg):
+        """Applique une décision du designer et la mémorise, pour qu'elle survive aux analyses suivantes."""
+        constat = next(c for c in s.audit.constats if c.ligne == dec.ligne)
+        if dec.action in ("ignorer", "reconsiderer"):  # avis de l'IA qui diffère de la saisie : écarté ou repris
+            avis = avis_ia((s.ia or {}).get(dec.ligne), dec.champ) if dec.champ in ECARTS else None
+            if avis is None:
+                raise ValueError(f"Aucun avis de l'IA sur {dec.champ}.")
+            noter(s.decisions, constat, dec.champ, dec.action, proposee=avis, ref=ref)
+            return
+        if dec.action == "adopter":
+            valeurs = adopter_avis(s, dec.ligne, dec.champ, lg)
+            noter(s.decisions, constat, dec.champ, "adopter", adoptees=valeurs, ref=ref)
+            return
+        comp = s.audit.completions.get(dec.ligne, {}).get(dec.champ)
+        adopte = dec.champ in getattr(s.audit, "remplacements", {}).get(dec.ligne, {})
+        decider(s.audit, dec.ligne, dec.champ, dec.action, dec.valeur)
+        action = "revenir" if adopte and dec.action == "refuser" else dec.action
+        if action == "modifier" and dec.valeur is not None and not str(dec.valeur).strip():
+            action = "refuser"  # corriger en vidant la cellule revient à refuser la proposition
+        noter(s.decisions, constat, dec.champ, action, proposee=comp[0] if comp else None,
+              finale=constat.valeurs.get(dec.champ), ref=ref)
 
     @app.post("/api/audits/{id_}/decisions")
     def decisions(id_: str, d: Decisions):
@@ -703,10 +711,7 @@ def creer_app(ref=None, historique=None):
         with s.verrou:
             for dec in d.decisions:
                 try:
-                    if dec.action == "adopter":
-                        adopter_avis(s, dec.ligne, dec.champ, lg)
-                    else:
-                        decider(s.audit, dec.ligne, dec.champ, dec.action, dec.valeur)
+                    appliquer(s, dec, lg)
                 except (KeyError, ValueError, StopIteration) as e:
                     raise HTTPException(400, str(e)) from e
             recalculer(s, lg)
@@ -733,7 +738,9 @@ def creer_app(ref=None, historique=None):
         cl = client() if d.ia else None
 
         def travail(tache):
-            s.rapport = rediger(s.audit, ref, cl, lg, forcer=d.forcer, progression=tache.progression)
+            nouveau = rediger(s.audit, ref, cl, lg, forcer=d.forcer, progression=tache.progression)
+            archiver(s, "generation")
+            s.rapport = nouveau
             s.rapport_perime = False
             sauver(s)
 
@@ -747,23 +754,123 @@ def creer_app(ref=None, historique=None):
         return ser.rapport(s.rapport, ref)
 
     class Modification(BaseModel):
-        chemin: str
-        valeur: str | int | list[str]
+        chemin: str = ""
+        valeur: str | int | list[str] | list[int] | None = None
+        # modifier, ajouter, supprimer, monter, descendre ; accepter, refuser, tout_accepter (propositions de l'IA)
+        action: str = "modifier"
+
+    def modifier_rapport(r, m):
+        if m.action == "modifier":
+            revision.modifier(r, m.chemin, m.valeur)
+        elif m.action == "ajouter":
+            revision.ajouter(r, m.chemin, m.valeur if isinstance(m.valeur, str) else "")
+        elif m.action == "supprimer":
+            revision.supprimer(r, m.chemin)
+        elif m.action in ("monter", "descendre"):
+            revision.deplacer(r, m.chemin, -1 if m.action == "monter" else 1)
+        elif m.action == "accepter":
+            revision.accepter(r, m.chemin)
+        elif m.action == "refuser":
+            revision.refuser(r, m.chemin)
+        elif m.action == "tout_accepter":
+            revision.tout_accepter(r)
+        else:
+            raise ValueError(f"Action inconnue : {m.action}")
 
     @app.patch("/api/audits/{id_}/rapport")
     def modifier(id_: str, m: Modification):
-        """Le designer corrige ou complète un passage du rapport ; les exports (HTML, PDF, Word) le reprennent."""
+        """Le designer corrige, complète ou réorganise le rapport, ou répond aux propositions de l'IA ; les exports
+        (HTML, PDF, Word) reprennent le tout."""
         s = session(id_)
         if s.rapport is None:
             raise HTTPException(404, message("pas_de_rapport", s.langue))
         libre(s, s.langue)
         with s.verrou:
             try:
-                modifier_rapport(s.rapport, m.chemin, m.valeur)
+                modifier_rapport(s.rapport, m)
             except ValueError as e:
                 raise HTTPException(400, str(e)) from e
             sauver(s)
             return ser.rapport(s.rapport, ref)
+
+    def archiver(s, remplace_par):
+        """Garde le rapport actuel dans l'historique des versions avant qu'il soit remplacé."""
+        if s.rapport is None:
+            return
+        s.versions_rapport.insert(0, {"date": maintenant(), "remplace_par": remplace_par,
+                                      "rapport": copy.deepcopy(s.rapport)})
+        del s.versions_rapport[MAX_VERSIONS:]
+
+    def version(s, n):
+        if not 0 <= n < len(s.versions_rapport):
+            raise HTTPException(404, message("version_inconnue", s.langue))
+        return s.versions_rapport[n]
+
+    @app.get("/api/audits/{id_}/rapport/versions")
+    def versions(id_: str):
+        """Versions précédentes du rapport (remplacées par une génération, une mise à jour ou une restauration)."""
+        s = session(id_)
+        return {"versions": [{"n": n, "date": v["date"], "remplace_par": v["remplace_par"], "ia": v["rapport"].ia,
+                              "modifie": v["rapport"].modifie, "resume": v["rapport"].resume[:240]}
+                             for n, v in enumerate(s.versions_rapport)]}
+
+    @app.get("/api/audits/{id_}/rapport/versions/{n}")
+    def lire_version(id_: str, n: int):
+        return ser.rapport(version(session(id_), n)["rapport"], ref)
+
+    @app.post("/api/audits/{id_}/rapport/versions/{n}/restaurer")
+    def restaurer_version(id_: str, n: int):
+        """Revient à une version précédente ; la version actuelle est gardée dans l'historique. Si l'audit a changé
+        depuis, le rapport restauré est signalé périmé, à mettre à jour."""
+        s = session(id_)
+        libre(s, s.langue)
+        with s.verrou:
+            v = version(s, n)
+            del s.versions_rapport[n]
+            archiver(s, "restauration")
+            s.rapport = v["rapport"]
+            empreinte = lambda f: [(p.ref, p.constat, p.critere, p.gravite) for p in f.problemes]  # noqa: E731
+            s.rapport_perime = empreinte(s.rapport.faits) != empreinte(faits(s.audit, ref))
+            sauver(s)
+            return ser.rapport(s.rapport, ref)
+
+    @app.get("/api/audits/{id_}/rapport/contenu")
+    def contenu_rapport(id_: str):
+        """Contenu rédigé du rapport, embarqué dans l'export HTML pour pouvoir le mettre à jour plus tard."""
+        s = session(id_)
+        if s.rapport is None:
+            raise HTTPException(404, message("pas_de_rapport", s.langue))
+        return Response(revision.contenu_json(s.rapport), media_type="application/json")
+
+    @app.post("/api/audits/{id_}/rapport/mise-a-jour")
+    def mettre_a_jour(id_: str, fichier: UploadFile | None = File(None), ia: bool = Form(True),
+                      langue: str = Form("")):
+        """Met à jour une version précédente du rapport avec l'audit actuel, au lieu de repartir de zéro : le
+        rapport de l'application, ou un rapport exporté (HTML ou Word) déposé ici."""
+        lg = _langue(langue)
+        s = session(id_, lg)
+        if fichier is not None:
+            contenu = fichier.file.read(TAILLE_MAX + 1)
+            if len(contenu) > TAILLE_MAX:
+                raise HTTPException(413, message("trop_gros", lg))
+            try:
+                precedent = revision.lire_contenu(fichier.filename, contenu)
+            except revision.ContenuIllisible as e:
+                raise HTTPException(400, message("version_illisible", lg, e=e)) from e
+        elif s.rapport is not None:
+            precedent = revision.contenu(s.rapport)
+        else:
+            raise HTTPException(404, message("pas_de_rapport", lg))
+        cl = client() if ia else None
+
+        def travail(tache):
+            nouveau = revision.mettre_a_jour(s.audit, ref, precedent, cl, lg, progression=tache.progression)
+            archiver(s, "import" if fichier is not None else "mise_a_jour")
+            s.rapport = nouveau
+            s.rapport_perime = False
+            sauver(s)
+
+        return lancer_sur(s, "rapport", lg, travail, lambda: ser.rapport(s.rapport, ref))
 
     @app.get("/api/audits/{id_}/rapport.docx")
     def rapport_word(id_: str):
