@@ -110,7 +110,9 @@ Les réponses sont **mémorisées** : un constat déjà analysé n'est pas recal
 
 Les décisions s'affichent tout de suite, sans attendre l'enregistrement.
 
-**Prendre l'avis de l'IA.** Quand l'IA propose autre chose que la saisie du designer (critère à revoir, recommandation à améliorer, gravité différente), la carte l'affiche sans avoir à déplier l'avis, avec sa raison et un bouton **Prendre l'avis de l'IA**. La saisie du designer est alors remplacée (pour un critère, la catégorie et la règle de départage suivent) et marquée « Avis IA adopté ». Le bouton ↺ **Revenir à votre saisie** rétablit la valeur d'origine. C'est une décision du designer : la règle « l'IA n'écrase jamais une saisie » reste vraie.
+**Les décisions sont gardées d'une analyse à l'autre.** Une nouvelle analyse par l'IA (ou une nouvelle version du fichier) ne les efface pas : une proposition validée ou corrigée reste telle quelle, un avis adopté reste adopté, et une **proposition refusée n'est jamais reproposée**. L'IA est informée de ce que le designer a refusé pour ce constat et cherche une autre option ; si elle propose autre chose, c'est une nouvelle proposition à valider. La carte rappelle ce qui a été refusé (« Refusé, ne sera pas reproposé »). Les décisions sont rattachées au constat par son texte et son écran : un constat réécrit dans Excel repart sans historique.
+
+**Prendre l'avis de l'IA.** Quand l'IA propose autre chose que la saisie du designer (critère à revoir, recommandation à améliorer, gravité différente), la carte l'affiche sans avoir à déplier l'avis, avec sa raison et un bouton **Prendre l'avis de l'IA**. La saisie du designer est alors remplacée (pour un critère, la catégorie et la règle de départage suivent) et marquée « Avis IA adopté ». Le bouton ↺ **Revenir à votre saisie** rétablit la valeur d'origine. C'est une décision du designer : la règle « l'IA n'écrase jamais une saisie » reste vraie. À l'inverse, **Garder ma saisie** écarte l'avis : il n'est plus signalé (ni compté dans « Avis IA à revoir »), y compris après une nouvelle analyse, et l'IA en est informée. Un lien **Reconsidérer** le fait revenir.
 
 **Raccourcis.** Le bandeau d'état mène aux constats bloquants ou aux propositions à valider, et les chiffres clés sont cliquables : ils filtrent la liste sur les constats concernés (ou ouvrent l'onglet Couverture).
 
@@ -175,19 +177,40 @@ Si l'IA échoue en cours de route, le rapport est produit quand même, avec les 
 | 4 | Maîtrisée | Moins de 20 % de problèmes élevés ou critiques |
 | 5 | Exemplaire | Aucun problème élevé ni critique |
 
-**Modifier le rapport.** Le bouton « Modifier le rapport » rend chaque passage rédigé modifiable sur place : synthèse, justification de la maturité, impact, listes (points forts, faiblesses, problèmes récurrents, démarche), thématiques, chantiers, quick wins, suites, et le niveau de maturité lui-même. Chaque passage est **enregistré dès qu'on quitte le champ** (un message « Modification enregistrée » s'affiche) et repris dans tous les exports. Les chiffres, eux, ne se modifient pas : ils découlent de l'audit.
+**Modifier le rapport.** Le bouton « Modifier le rapport » rend **tout ce qui est rédigé** modifiable sur place :
 
-Régénérer un rapport modifié remplace les modifications : l'application demande confirmation avant.
+- les textes et listes : synthèse, justification de la maturité, impact, points forts, faiblesses, problèmes récurrents, thématiques, chantiers, quick wins, suites, démarche ;
+- les **titres et intertitres** du rapport (titre, sous-titre, titres de parties, intitulés comme « Objectif » ou « Conséquences », introductions) ; un titre vidé reprend son libellé d'origine ;
+- les **informations de la page de titre** (produit, version, client, cible, plateforme, parcours, auditeur, date) ;
+- le niveau de maturité, l'**impact** et l'**effort** de chaque chantier, ses thématiques traitées et ses recommandations issues des constats, l'**horizon** de chaque suite ;
+- l'organisation : chantiers, quick wins et suites **s'ajoutent, se suppriment et se réordonnent** (↑ ↓ ✕).
 
-**Rapport périmé.** Si l'audit change après la génération (validation ou refus d'une proposition, nouvelle analyse par l'IA), le rapport est conservé mais signalé comme **périmé**, avec l'invitation à le régénérer. Changer la langue de l'interface ne le rend pas périmé.
+Chaque passage est **enregistré dès qu'on quitte le champ** (un message « Modification enregistrée » s'affiche) et repris dans tous les exports. Ne se modifient pas : les chiffres, graphiques et tableaux de constats, qui découlent de l'audit.
+
+**Mettre à jour le rapport au lieu de repartir de zéro.** Après une nouvelle analyse ou une nouvelle version du fichier, **Mettre à jour avec l'audit actuel** part du rapport existant :
+
+- les constats sont retrouvés par leur texte et leur écran ; les nouveaux sont rattachés aux thématiques existantes (ou à une nouvelle), et une thématique dont tous les constats ont disparu est signalée comme corrigée ;
+- tout ce que le designer a écrit ou corrigé est **repris mot pour mot** ;
+- avec l'IA, chaque passage qu'elle réécrit devient une **proposition** encadrée « Mis à jour par l'IA » : **Accepter** garde la nouvelle version, **Garder l'ancienne version** revient au texte d'avant, qui ne sera plus modifié lors des mises à jour suivantes. « Voir l'ancienne version » montre le texte remplacé ; « Tout accepter » clôt toutes les propositions. Un chantier, quick win ou suite ajouté par l'IA se **garde** ou se **retire** ; une partie supprimée par le designer n'est pas reproposée ;
+- sans IA, les textes de la version précédente sont repris et les nouveaux constats regroupés par catégorie.
+
+**Mettre à jour un ancien rapport…** fait la même chose à partir d'un rapport exporté (HTML ou Word) : par exemple celui de l'audit de la version précédente du produit, pour ne pas réécrire la synthèse. Les exports d'AuditErgo embarquent pour cela le contenu du rapport (invisible à la lecture). Limites : un rapport exporté par une version antérieure à la 1.5 ne contient pas ce contenu, et les retouches faites ensuite dans Word ne sont pas lues.
+
+Régénérer un rapport modifié repart de zéro et remplace les modifications : l'application demande confirmation avant.
+
+**Versions précédentes.** Chaque fois que le rapport est régénéré, mis à jour ou restauré, la version remplacée est gardée (les 30 dernières, avec l'audit dans l'historique). Le bouton « Versions précédentes » les liste, avec leur date et ce qui les a remplacées : **Voir** affiche une version en lecture seule, **Restaurer** la remet en place (la version actuelle rejoint à son tour l'historique). Si l'audit a changé depuis, la version restaurée est signalée périmée, à mettre à jour.
+
+**Rapport périmé.** Si l'audit change après la génération (validation ou refus d'une proposition, nouvelle analyse par l'IA), le rapport est conservé mais signalé comme **périmé**, avec l'invitation à le mettre à jour. Changer la langue de l'interface ne le rend pas périmé.
 
 **Exporter.**
 
 | Bouton | Résultat |
 |---|---|
 | Imprimer / PDF | Impression du navigateur (toujours en thème clair) ; « Enregistrer au format PDF » pour un PDF |
-| Télécharger en HTML | Une page HTML autonome, lisible sans l'application, à archiver ou envoyer |
+| Télécharger en HTML | Une page HTML autonome, **identique au rapport affiché** (mise en page, couleurs, thème clair ou sombre, sommaire qui suit la lecture), lisible sans l'application ; elle s'imprime en clair, comme l'application |
 | Télécharger en Word | Un fichier `.docx` au même contenu, pour retravailler la mise en forme |
+
+Les deux fichiers peuvent être redéposés plus tard avec « Mettre à jour un ancien rapport… ».
 
 ### 3.4 Historique
 

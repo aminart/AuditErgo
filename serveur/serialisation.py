@@ -2,6 +2,7 @@
 from dataclasses import asdict
 from datetime import date, datetime
 
+from audit_ergo.completion import avis_ia, cle_constat, est_refuse
 from audit_ergo.i18n import GRAVITES, TYPES_RECO, libelle_gravite, lire_gravite, t
 from audit_ergo.lecture import LIBELLES, libelle_champ
 from audit_ergo.rapport import EFFORTS, HORIZONS, IMPACTS, L, MATURITES
@@ -83,6 +84,7 @@ def etat_audit(session, ref):
             par_ligne.setdefault(a.ligne, []).append(anomalie(a))
     constats = []
     remplacements = getattr(audit, "remplacements", {})
+    memo = getattr(session, "decisions", None) or {}
     a_revoir, a_ameliorer = 0, 0
     for c in audit.constats:
         completes = audit.completions.get(c.ligne, {})
@@ -91,13 +93,16 @@ def etat_audit(session, ref):
         avis = None
         if r is not None and not isinstance(r, ErreurSuggestion):
             # Écarts encore ouverts entre la saisie du designer et l'avis de l'IA (un avis adopté n'en est plus un)
-            avis = {
+            ecarts = {
                 "critere": r.verdict in ("a_revoir", "incorrect") and ref.trouver_critere(c["critere"]) != r.code,
                 "recommandation": (r.reco_statut in ("a_ameliorer", "hors_sujet") and bool(r.reco_a_retenir)
                                    and (c["recommandation"] or "") != r.reco_a_retenir),
                 "gravite": (bool(r.gravite) and lire_gravite(c["gravite"]) is not None
                             and lire_gravite(c["gravite"]) != r.gravite),
             }
+            # Un avis que le designer a écarté (« Ignorer ») n'est plus un écart ouvert ; il est rappelé à part
+            ignores = [k for k, v in ecarts.items() if v and est_refuse(memo, c, k, avis_ia(r, k), ref)]
+            avis = {k: v and k not in ignores for k, v in ecarts.items()}
             a_revoir += avis["critere"]
             a_ameliorer += avis["recommandation"]
         constats.append({
@@ -109,6 +114,8 @@ def etat_audit(session, ref):
                                     "adopte": champ in remplaces}
                             for champ, (v, origine, explication) in completes.items()},
             "ecarts_ia": avis,
+            "avis_ignores": ignores if avis is not None else [],
+            "refus": {k: d["refuses"] for k, d in memo.get(cle_constat(c), {}).items() if d.get("refuses")},
             "anomalies": par_ligne.get(c.ligne, []),
             "ia": suggestion(ia[c.ligne], ref, lg) if ia and c.ligne in ia else None,
         })
@@ -153,18 +160,23 @@ def _theme(th, ref, lg):
 
 
 def rapport(r, ref):
+    from audit_ergo.revision import propositions
     lg, f = r.langue, r.faits
+    anciens, nouveaux = propositions(r)
     gravites = {str(k): v for k, v in f.gravites.items() if k is not None}
     if f.gravites.get(None):
         gravites["aucune"] = f.gravites[None]
     return {
-        "langue": lg, "ia": r.ia, "erreur": r.erreur, "modele": modele(), "modifie": getattr(r, "modifie", False),
-        "libelles": {cle: (en if lg == "en" else fr) for cle, (fr, en) in L.items()},
+        "langue": lg, "ia": r.ia, "erreur": r.erreur, "modele": modele(), "modifie": r.modifie,
+        "libelles": {cle: r.libelles_perso.get(cle) or (en if lg == "en" else fr) for cle, (fr, en) in L.items()},
+        "libelles_perso": sorted(r.libelles_perso),
+        "contexte_perso": r.contexte_perso,
+        "propositions": anciens, "nouveaux": nouveaux, "mise_a_jour": r.mise_a_jour,
         "maturites": [{"niveau": n, "libelle": m[lg], "definition": m[f"def_{lg}"]} for n, m in MATURITES.items()],
         "gravites": [{"niveau": g, "libelle": v[lg], "definition": v[f"def_{lg}"]} for g, v in GRAVITES.items()],
         "impacts": IMPACTS, "efforts": EFFORTS, "horizons": HORIZONS,
         "faits": {
-            "contexte": {k: valeur(v) for k, v in f.contexte.items() if valeur(v) not in (None, "")},
+            "contexte": {k: valeur(v) for k, v in r.contexte.items() if valeur(v) not in (None, "")},
             "problemes": [_probleme(p, ref, lg) for p in f.problemes],
             "points_forts": [{"ref": str(a), "ecran": e, "constat": c} for a, e, c in f.points_forts],
             "gravites": gravites, "ecrans": f.ecrans, "graves": f.graves,

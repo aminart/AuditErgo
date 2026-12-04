@@ -16,7 +16,7 @@ import io
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import MISSING, dataclass, field, fields
 from datetime import date, datetime
 
 from .cache import CacheSuggestions
@@ -202,6 +202,22 @@ def _court(texte, n):
 
 # --- Faits (sans IA) ----------------------------------------------------------------------------------
 
+class _Compatible:
+    """Un rapport enregistré par une version précédente (pickle) reçoit les valeurs par défaut des champs ajoutés
+    depuis."""
+
+    def __setstate__(self, etat):
+        self.__dict__.update(etat)
+        for f in fields(self):
+            if f.name not in self.__dict__:
+                setattr(self, f.name, f.default_factory() if f.default_factory is not MISSING else f.default)
+
+
+# Suivi des passages rédigés, sur le rapport et sur chacune de ses parties (thématique, chantier…) :
+# - figes : champs écrits ou validés par le designer ; une mise à jour du rapport les reprend tels quels ;
+# - precedents : {champ: valeur} texte d'avant une mise à jour par l'IA, tant que le designer n'a pas accepté
+#   (on garde alors la nouvelle version) ou refusé (on revient à l'ancienne, qui devient figée) la proposition.
+
 @dataclass
 class Probleme:
     cle: str  # C1, C2… : identifiant stable transmis à l'IA
@@ -218,13 +234,15 @@ class Probleme:
         return POIDS.get(self.gravite, 1)
 
 
-@dataclass
-class Theme:
+@dataclass(eq=False)
+class Theme(_Compatible):
     titre: str
     problemes: list
     description: str = ""
     pourquoi: str = ""
     consequences: str = ""
+    figes: set = field(default_factory=set)
+    precedents: dict = field(default_factory=dict)
 
     @property
     def ecrans(self):
@@ -300,8 +318,8 @@ def faits(audit, ref):
 
 # --- Contenu du rapport ---------------------------------------------------------------------------------
 
-@dataclass
-class Chantier:
+@dataclass(eq=False)
+class Chantier(_Compatible):
     titre: str
     objectif: str = ""
     importance: str = ""
@@ -311,25 +329,31 @@ class Chantier:
     impact: str = ""  # fort / moyen / modere
     effort: str = ""  # faible / moyen / eleve
     pistes: list = field(default_factory=list)  # recommandations des constats (rapport sans IA)
+    figes: set = field(default_factory=set)
+    precedents: dict = field(default_factory=dict)
 
 
-@dataclass
-class QuickWin:
+@dataclass(eq=False)
+class QuickWin(_Compatible):
     titre: str
     description: str = ""
     valeur: str = ""
     problemes: list = field(default_factory=list)
+    figes: set = field(default_factory=set)
+    precedents: dict = field(default_factory=dict)
 
 
-@dataclass
-class Suite:
+@dataclass(eq=False)
+class Suite(_Compatible):
     titre: str
     horizon: str  # moyen / long
     description: str = ""
+    figes: set = field(default_factory=set)
+    precedents: dict = field(default_factory=dict)
 
 
-@dataclass
-class Rapport:
+@dataclass(eq=False)
+class Rapport(_Compatible):
     faits: Faits
     langue: str
     themes: list
@@ -347,6 +371,28 @@ class Rapport:
     demarche: list = field(default_factory=list)
     ia: bool = False
     erreur: str = ""
+    modifie: bool = False  # corrigé par le designer dans l'application
+    libelles_perso: dict = field(default_factory=dict)  # titres et intertitres réécrits par le designer
+    contexte_perso: dict = field(default_factory=dict)  # informations de la page de titre corrigées
+    figes: set = field(default_factory=set)
+    precedents: dict = field(default_factory=dict)
+    supprimes: list = field(default_factory=list)  # titres des parties supprimées par le designer
+    mise_a_jour: str = ""  # date de la version précédente dont ce rapport est la mise à jour
+
+    @property
+    def contexte(self):
+        """Informations de la page de titre : celles de l'audit, corrigées par le designer."""
+        return {**self.faits.contexte, **{k: v for k, v in self.contexte_perso.items() if v}}
+
+    def l(self, cle, **valeurs):
+        """Libellé du rapport (titre, intertitre), réécrit par le designer s'il l'a modifié."""
+        perso = self.libelles_perso.get(cle)
+        if not perso:
+            return _l(cle, self.langue, **valeurs)
+        try:
+            return perso.format(**valeurs) if valeurs else perso
+        except (KeyError, IndexError, ValueError):
+            return perso
 
     @property
     def cas_isoles(self):
@@ -524,14 +570,18 @@ def _dans_budget(fabriquer, longueurs=(260, 180, 120, 80, 50, 30)):
     return texte
 
 
-def requete_themes(f, ref, langue):
+def requete_themes(f, ref, langue, precedent=None):
+    """`precedent` : (consignes, données) ajoutées pour mettre à jour une version précédente du rapport."""
     n = len(f.problemes)
     consignes = CONSIGNES_THEMES.replace("{min_t}", str(min(3, n))).replace("{max_t}", str(min(7, n)))
+    if precedent:
+        consignes += "\n\n" + precedent[0]
 
     def donnees(longueur):
         return (_contexte_txt(f) + "\n\n" + _legende(f, ref)
                 + f"\n\nProblèmes ({n}) : clé | écran | critère | gravité | constat\n"
-                + "\n".join(_ligne_probleme(p, longueur) for p in f.problemes))
+                + "\n".join(_ligne_probleme(p, longueur) for p in f.problemes)
+                + (f"\n\n{precedent[1]}" if precedent else ""))
     return _requete("themes_audit", consignes, SCHEMA_THEMES, _dans_budget(donnees), langue)
 
 
@@ -558,7 +608,7 @@ def interpreter_themes(f, data, langue):
     return _trier_themes(themes)
 
 
-def requete_synthese(f, themes, ref, langue):
+def requete_synthese(f, themes, ref, langue, precedent=None):
     echelle = "\n".join(f"{n} = {m['fr']} : {m['def_fr']}" for n, m in MATURITES.items())
     chiffres = (f"Chiffres clés : {len(f.problemes)} problème(s), {len(f.points_forts)} point(s) fort(s), "
                 f"{len(f.ecrans)} écran(s) concerné(s). Gravité : "
@@ -581,8 +631,11 @@ def requete_synthese(f, themes, ref, langue):
                                    f"{_court(p.recommandation, longueur)}")
         parties.append("Points forts relevés : " + ("\n" + "\n".join(
             f"- {e} : {_court(c, longueur)}" for _, e, c in f.points_forts[:12]) if f.points_forts else "aucun"))
+        if precedent:
+            parties.append(precedent[1])
         return "\n".join(parties)
-    return _requete("synthese_audit", CONSIGNES_SYNTHESE, SCHEMA_SYNTHESE, _dans_budget(donnees), langue)
+    consignes = CONSIGNES_SYNTHESE + (f"\n\n{precedent[0]}" if precedent else "")
+    return _requete("synthese_audit", consignes, SCHEMA_SYNTHESE, _dans_budget(donnees), langue)
 
 
 def _liste(valeur, n=8):
@@ -734,13 +787,13 @@ def _repeter_entete(ligne):
 class _Document:
     """Petites aides de mise en page autour de python-docx."""
 
-    def __init__(self, langue):
+    def __init__(self, langue, rapport=None):
         from docx import Document
         from docx.enum.text import WD_COLOR_INDEX
         from docx.shared import Cm, Pt, RGBColor
 
         self.Pt, self.Cm, self.RGB, self.SURLIGNE = Pt, Cm, RGBColor, WD_COLOR_INDEX.YELLOW
-        self.langue = langue
+        self.langue, self.rapport = langue, rapport
         self.doc = Document()
         section = self.doc.sections[0]
         section.page_height, section.page_width = Cm(29.7), Cm(21.0)
@@ -758,7 +811,7 @@ class _Document:
         styles["Heading 2"].paragraph_format.space_before = Pt(12)
 
     def l(self, cle, **valeurs):
-        return _l(cle, self.langue, **valeurs)
+        return self.rapport.l(cle, **valeurs) if self.rapport is not None else _l(cle, self.langue, **valeurs)
 
     def titre(self, texte, niveau):
         return self.doc.add_heading(texte, niveau)
@@ -836,8 +889,8 @@ def ecrire_docx(r, sortie, ref=None):
     """Écrit le rapport Word dans `sortie` (chemin ou flux binaire)."""
     from docx.enum.text import WD_ALIGN_PARAGRAPH
 
-    d, f, lg = _Document(r.langue), r.faits, r.langue
-    ctx = f.contexte
+    d, f, lg = _Document(r.langue, r), r.faits, r.langue
+    ctx = r.contexte
     g = lambda n: _gravite_txt(n, lg)  # noqa: E731
 
     # Page de titre
@@ -1006,6 +1059,8 @@ def ecrire_docx(r, sortie, ref=None):
         d.tableau([d.l("ref"), d.l("ecran"), d.l("constat")], [list(x) for x in f.points_forts],
                   largeurs=[1.6, 3.4, 11.8], taille=8)
 
+    from .revision import ecrire_dans_docx
+    ecrire_dans_docx(d.doc, r)  # pour pouvoir mettre ce rapport à jour plus tard à partir du fichier Word
     d.doc.save(sortie)
     return sortie
 

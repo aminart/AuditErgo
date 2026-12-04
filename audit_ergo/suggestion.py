@@ -291,7 +291,7 @@ def _schema(ref):
 
 
 def _message(constat, ecran=None, critere_designer=None, contexte=None, recommandation_designer=None,
-             gravite_designer=None):
+             gravite_designer=None, refus=None):
     if not constat or not str(constat).strip():
         raise ErreurSuggestion("Le constat est vide.")
     contexte = {k: v for k, v in (contexte or {}).items() if v}
@@ -311,11 +311,18 @@ def _message(constat, ecran=None, critere_designer=None, contexte=None, recomman
     if gravite_designer in GRAVITES:
         parties.append(f"Gravité indiquée par le designer : {gravite_designer} "
                        f"({GRAVITES[gravite_designer]['fr']})")
+    refus = {k: v for k, v in (refus or {}).items() if v}
+    if refus:
+        noms = {"critere": "critère", "recommandation": "recommandation", "gravite": "gravité"}
+        parties.append("Propositions déjà refusées par le designer pour ce constat : ne les propose pas de nouveau, "
+                       "propose une autre option défendable : " + " ; ".join(
+                           f"{noms.get(k, k)} : " + " | ".join(f"« {str(x).strip()} »" for x in v)
+                           for k, v in sorted(refus.items())))
     return "\n".join(parties)
 
 
 def construire_requete(ref, constat, ecran=None, critere_designer=None, contexte=None, recommandation_designer=None,
-                       gravite_designer=None, langue="fr"):
+                       gravite_designer=None, langue="fr", refus=None):
     """Paramètres de l'appel (/v1/chat/completions). Testable sans serveur.
 
     Le schéma est à la fois demandé via response_format et décrit dans les consignes, car tous les
@@ -335,7 +342,7 @@ def construire_requete(ref, constat, ecran=None, critere_designer=None, contexte
             # Contenu stable en tête : le serveur local réutilise ce début de prompt d'un appel à l'autre
             {"role": "system", "content": f"{CONSIGNES}\n\n{_texte_referentiel(ref)}\n\n{consigne_json}"},
             {"role": "user", "content": _message(constat, ecran, critere_designer, contexte,
-                                                 recommandation_designer, gravite_designer)
+                                                 recommandation_designer, gravite_designer, refus)
                                         + f"\n\n{consigne_langue}"},
         ],
         "response_format": {"type": "json_schema",
@@ -541,20 +548,21 @@ DEFAUT = object()  # cache par défaut (CacheSuggestions.defaut())
 
 
 def suggerer(client, ref, constat, ecran=None, critere_designer=None, contexte=None, cache=DEFAUT, forcer=False,
-             recommandation_designer=None, gravite_designer=None, langue=None):
+             recommandation_designer=None, gravite_designer=None, langue=None, refus=None):
     """Interroge le modèle local et renvoie une Suggestion.
 
     `critere_designer` est un code du référentiel (ou None) ; `recommandation_designer` et `gravite_designer`
     (1 à 4), facultatifs, sont évalués par l'IA. Les textes de la réponse sont rédigés dans `langue`.
     Une réponse déjà obtenue pour la même requête est reprise du cache local (sauf `forcer=True`) ;
-    `cache=None` désactive le cache.
+    `cache=None` désactive le cache. `refus` ({champ: [valeurs]}) : propositions déjà refusées par le designer,
+    que l'IA ne doit pas reproposer.
     """
     if client is None:
         raise ErreurSuggestion("IA désactivée (AUDIT_ERGO_IA=0 dans le fichier .env).")
     langue = langue or langue_defaut()
     libelle = ref.libelle_critere(critere_designer) if critere_designer else None
     requete = construire_requete(ref, constat, ecran, libelle, contexte, recommandation_designer, gravite_designer,
-                                 langue)
+                                 langue, refus)
     avec_reco = bool(recommandation_designer and str(recommandation_designer).strip())
 
     cache = CacheSuggestions.defaut() if cache is DEFAUT else cache
@@ -574,12 +582,14 @@ def suggerer(client, ref, constat, ecran=None, critere_designer=None, contexte=N
     return suggestion
 
 
-def verifier_audit(client, ref, audit, progression=None, paralleles=None, forcer=False, langue=None, reprises=None):
+def verifier_audit(client, ref, audit, progression=None, paralleles=None, forcer=False, langue=None, reprises=None,
+                   refus=None):
     """Suggestion pour chaque constat de l'audit. Renvoie {ligne: Suggestion | ErreurSuggestion}.
 
     Les constats déjà analysés sont repris du cache local, sauf `forcer=True`. `reprises` ({ligne: Suggestion}) :
     avis déjà rendus sur une version précédente du fichier, pour les constats restés identiques ; ils sont
-    gardés tels quels, sans appeler le modèle (sauf `forcer=True`).
+    gardés tels quels, sans appeler le modèle (sauf `forcer=True`). `refus` ({ligne: {champ: [valeurs]}}) :
+    propositions refusées par le designer, signalées à l'IA ; ces constats sont toujours réanalysés.
     """
     from .i18n import lire_gravite
 
@@ -587,9 +597,10 @@ def verifier_audit(client, ref, audit, progression=None, paralleles=None, forcer
     contexte = {k: audit.contexte.get(k) for k in ("produit", "cible", "plateforme", "contexte_usage")}
     a_traiter = [c for c in audit.constats if c["constat"]]
     resultats = {}
+    refus = refus or {}
     if reprises and not forcer:
         for c in a_traiter:
-            if c.ligne in reprises:
+            if c.ligne in reprises and c.ligne not in refus:
                 resultats[c.ligne] = replace(reprises[c.ligne], depuis_cache=True)
         a_traiter = [c for c in a_traiter if c.ligne not in resultats]
     deja = len(resultats)
@@ -598,7 +609,8 @@ def verifier_audit(client, ref, audit, progression=None, paralleles=None, forcer
     def une(c):
         try:
             return suggerer(client, ref, c["constat"], c["ecran"], ref.trouver_critere(c["critere"]), contexte,
-                            cache, forcer, c["recommandation"], lire_gravite(c["gravite"]), langue)
+                            cache, forcer, c["recommandation"], lire_gravite(c["gravite"]), langue,
+                            refus.get(c.ligne))
         except ErreurSuggestion as e:
             return e
 
