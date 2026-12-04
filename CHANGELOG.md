@@ -5,18 +5,6 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
 
 ## [Non publié]
 
-### Modifié
-
-- `studiodock_ia` n'est plus copié dans l'app : il vient du paquet partagé `studiodock-contrat` (Studio Dock),
-  ce qui apporte `transcription()` et `intervenants()`. Workflow « Mises à jour de la suite » : chaque jour, PR
-  automatique si Night Navy ou ce contrat ont une nouvelle version (tests passés, sans changement de version).
-- Publication automatique : fusionner sur `main` une PR qui change de version (`scripts/bump_version.py`) crée le
-  tag, la release (notes tirées du CHANGELOG) et y joint les fichiers de l'app. Les autres PR ne publient rien.
-
-### Retiré
-
-- `scripts/release.sh` (release depuis le poste) : la release se publie toute seule à la fusion, comme pour les
-  autres apps de la suite.
 ## [1.5.0] — 2026-12-03
 
 ### Ajouté
@@ -42,10 +30,20 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
   autre option. Validations, corrections et avis adoptés sont conservés.
 - **Export HTML identique au rapport affiché** : même thème (clair ou sombre), sommaire qui suit la lecture,
   impression en clair ; il ne reprend plus les champs de saisie quand on exporte en mode édition.
+- `studiodock_ia` n'est plus copié dans l'app : il vient du paquet partagé `studiodock-contrat` (Studio Dock),
+  ce qui apporte `transcription()` et `intervenants()`. Workflow « Mises à jour de la suite » : chaque jour, PR
+  automatique si Night Navy ou ce contrat ont une nouvelle version (tests passés, sans changement de version).
+- Publication automatique : fusionner sur `main` une PR qui change de version (`scripts/bump_version.py`) crée le
+  tag, la release (notes tirées du CHANGELOG) et y joint les fichiers de l'app. Les autres PR ne publient rien.
 
 ### Corrigé
 
 - Rapport en mode édition : la liste du niveau de maturité ne prend plus toute la largeur.
+
+### Retiré
+
+- `scripts/release.sh` (release depuis le poste) : la release se publie toute seule à la fusion, comme pour les
+  autres apps de la suite.
 
 ## [1.4.1] — 2026-11-21
 
