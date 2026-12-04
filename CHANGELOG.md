@@ -5,6 +5,15 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
 
 ## [Non publié]
 
+### Modifié
+
+- Publication automatique : fusionner sur `main` une PR qui change de version (`scripts/bump_version.py`) crée le
+  tag, la release (notes tirées du CHANGELOG) et y joint les fichiers de l'app. Les autres PR ne publient rien.
+
+### Retiré
+
+- `scripts/release.sh` (release depuis le poste) : la release se publie toute seule à la fusion, comme pour les
+  autres apps de la suite.
 ## [1.5.0] — 2026-12-03
 
 ### Ajouté
