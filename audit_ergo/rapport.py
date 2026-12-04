@@ -148,6 +148,12 @@ L = {
                   "The AI could not write every part ({e}): highlighted passages are to be written."),
     "liste": ("Liste des problèmes", "List of issues"),
     "points_forts_releves": ("Points forts relevés", "Strengths found"),
+    "detail_constats": ("Justification des critères et recommandations", "Criteria rationale and recommendations"),
+    "detail_constats_intro": ("Pour chaque problème : le critère ergonomique retenu, ce qui justifie ce choix, et la "
+                              "recommandation UX formulée.", "For each issue: the ergonomic criterion chosen, why it "
+                              "applies, and the UX recommendation made."),
+    "justification": ("Justification", "Rationale"),
+    "recommandation": ("Recommandation", "Recommendation"),
     "a_rediger": ("[À rédiger]", "[To be written]"),
     "autres": ("Autres constats", "Other findings"),
     "autres_desc": ("Constats que l'analyse n'a rattachés à aucune thématique.",
@@ -228,6 +234,7 @@ class Probleme:
     gravite: int | None
     recommandation: str
     type_reco: str | None
+    justification: str = ""  # pourquoi ce critère (colonne de l'audit, ou proposée par l'IA en relecture)
 
     @property
     def poids(self):
@@ -309,7 +316,8 @@ def faits(audit, ref):
         problemes.append(Probleme(cle=f"C{len(problemes) + 1}", ref=str(c.ref), ecran=_txt(c["ecran"]),
                                   constat=_txt(c["constat"]), critere=ref.trouver_critere(c["critere"]),
                                   gravite=lire_gravite(c["gravite"]), recommandation=_txt(c["recommandation"]),
-                                  type_reco=lire_type_reco(c["type_reco"])))
+                                  type_reco=lire_type_reco(c["type_reco"]),
+                                  justification=_txt(c["justification"])))
     gravites = Counter(p.gravite for p in problemes)
     return Faits(contexte=dict(audit.contexte), problemes=problemes, points_forts=forts,
                  gravites=dict(gravites), ecrans=sorted({p.ecran for p in problemes if p.ecran}),
@@ -1054,8 +1062,26 @@ def ecrire_docx(r, sortie, ref=None):
               [[p.ref, p.ecran, p.critere or "—", p.constat, g(p.gravite)] for p in tries],
               largeurs=[1.4, 2.8, 1.8, 8.6, 2.2], taille=8,
               couleurs={(i, 4): COULEURS_GRAVITE[p.gravite] for i, p in enumerate(tries)})
+    lettre = iter("CDE")
+    if any(p.justification or p.recommandation for p in tries):
+        d.titre(f"{next(lettre)}. {d.l('detail_constats')}", 2)
+        d.paragraphe(d.l("detail_constats_intro"), italique=True, couleur=GRIS, taille=9)
+
+        def critere(p):
+            if not p.critere:
+                return "—"
+            return ref.libelle_critere(p.critere, lg) if ref is not None else p.critere
+
+        def reco(p):
+            if not p.recommandation:
+                return "—"
+            return f"{p.recommandation}\n({TYPES_RECO[p.type_reco][lg]})" if p.type_reco else p.recommandation
+
+        d.tableau([d.l("ref"), d.l("critere"), d.l("justification"), d.l("recommandation")],
+                  [[p.ref, critere(p), p.justification or "—", reco(p)] for p in tries],
+                  largeurs=[1.4, 3.4, 6.0, 6.0], taille=8)
     if f.points_forts:
-        d.titre(f"C. {d.l('points_forts_releves')}", 2)
+        d.titre(f"{next(lettre)}. {d.l('points_forts_releves')}", 2)
         d.tableau([d.l("ref"), d.l("ecran"), d.l("constat")], [list(x) for x in f.points_forts],
                   largeurs=[1.6, 3.4, 11.8], taille=8)
 

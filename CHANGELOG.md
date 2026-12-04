@@ -5,6 +5,13 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
 
 ## [Non publié]
 
+### Ajouté
+
+- **Annexe du rapport : justification des critères et recommandations UX.** Pour chaque problème, l'annexe
+  donne le critère retenu (code et libellé), sa justification (colonne « Justification du critère » de l'audit,
+  ou celle proposée par l'IA en relecture) et la recommandation formulée avec son type. Affichée dans
+  l'application, l'export HTML et le rapport Word ; absente si l'audit n'a ni justification ni recommandation.
+
 ## [1.5.0] — 2026-12-03
 
 ### Ajouté
