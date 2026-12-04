@@ -5,6 +5,8 @@ le [versionnage sémantique](https://semver.org/lang/fr/) : voir README, « Vers
 
 ## [Non publié]
 
+## [1.6.0] — 2026-12-04
+
 ### Ajouté
 
 - **Annexe du rapport : justification des critères et recommandations UX.** Pour chaque problème, l'annexe
