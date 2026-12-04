@@ -226,6 +226,7 @@ export interface Probleme {
   critere_libelle: string;
   gravite: number | null;
   recommandation: string;
+  justification: string;
   type_reco: string;
 }
 

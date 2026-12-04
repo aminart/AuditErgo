@@ -160,7 +160,7 @@ Si l'IA échoue en cours de route, le rapport est produit quand même, avec les 
 | 2. Problèmes UX principaux | Problèmes regroupés par thématique, de la plus à la moins pénalisante : problèmes observés, pourquoi l'expérience est dégradée, conséquences, constats représentatifs ; puis tendances récurrentes et cas isolés. Pas de solutions dans cette partie. |
 | 3. Recommandations UX et UI | 3 à 6 grands chantiers transverses, hiérarchisés par impact : objectif, importance, bénéfices attendus, problèmes résolus |
 | 4. Prochaines étapes | Quick wins (faible effort, valeur immédiate), chantiers à moyen et long terme, démarche d'amélioration continue |
-| Annexes | Méthode, échelles de gravité et de maturité, liste complète des problèmes et des points forts |
+| Annexes | Méthode, échelles de gravité et de maturité, liste complète des problèmes, justification du critère et recommandation UX de chaque problème, points forts |
 
 **Ce qui est calculé, ce qui est rédigé.** Pour que deux rapports restent comparables d'un designer à l'autre :
 

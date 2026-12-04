@@ -114,6 +114,33 @@ def test_rapport_sans_ia(audit, ref, tmp_path):
     assert "Les photos produit sont zoomables." in texte
 
 
+def test_annexe_justifications_et_recommandations(audit_xlsx, ref, tmp_path):
+    """L'annexe reprend, pour chaque problème, le critère, sa justification et la recommandation UX."""
+    constats = [dict(PROBLEMES[0], justification="Le système ne confirme pas la prise en compte du clic.",
+                     type_reco="Design"), *PROBLEMES[1:], POINT_FORT]
+    r, sortie = generer_rapport(lire_audit(audit_xlsx(constats)), ref, tmp_path / "rapport.docx", None, "fr")
+    assert r.faits.problemes[0].justification == "Le système ne confirme pas la prise en compte du clic."
+    doc = Document(sortie)
+    titres = [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]
+    assert "C. Justification des critères et recommandations" in titres
+    assert "D. Points forts relevés" in titres
+    annexe = next(t for t in doc.tables if len(t.columns) == 4 and t.rows[0].cells[2].text == "Justification")
+    lignes = {row.cells[0].text: [c.text for c in row.cells] for row in annexe.rows[1:]}
+    assert len(lignes) == len(PROBLEMES)
+    ligne = next(v for v in lignes.values() if "GUI-03" in v[1])
+    assert ligne[1].startswith("GUI-03 – ") and "confirme pas" in ligne[2]
+    assert ligne[3] == "Afficher un indicateur dans le bouton « Payer ».\n(Design)"
+    assert all(v[2] == "—" for v in lignes.values() if v is not ligne)  # sans justification
+
+
+def test_annexe_sans_justification_ni_recommandation(audit_xlsx, ref, tmp_path):
+    constats = [{"ecran": p["ecran"], "constat": p["constat"], "critere": p["critere"], "gravite": p["gravite"]}
+                for p in PROBLEMES] + [POINT_FORT]
+    _, sortie = generer_rapport(lire_audit(audit_xlsx(constats)), ref, tmp_path / "rapport.docx", None, "fr")
+    texte = texte_docx(sortie)
+    assert "Justification des critères" not in texte and "C. Points forts relevés" in texte
+
+
 def test_repli_si_la_synthese_echoue(audit, ref, tmp_path):
     client = FauxClient(THEMES, erreur_api(openai.InternalServerError, 500, "panne"))
     r, sortie = generer_rapport(audit, ref, tmp_path / "rapport.docx", client, "fr")

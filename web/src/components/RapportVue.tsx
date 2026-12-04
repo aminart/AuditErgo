@@ -245,6 +245,7 @@ export default function RapportVue({ r, edition = false, modifier = () => undefi
     document.getElementById(`r-${cle}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const recurrents = r.themes.filter((th) => th.recurrent);
+  const detailles = f.problemes.some((p) => p.justification || p.recommandation);
   const tries = [...f.problemes].sort((a, b) => (b.gravite ?? 0) - (a.gravite ?? 0) || a.ecran.localeCompare(b.ecran));
   const impacts: [string, string][] = ["fort", "moyen", "modere"].map((k) => [k, impact(k)]);
   const efforts: [string, string][] = [["", "—"], ...["faible", "moyen", "eleve"].map((k) => [k, effort(k)] as [string, string])];
@@ -498,9 +499,22 @@ export default function RapportVue({ r, edition = false, modifier = () => undefi
           <Tableau entetes={[L("ref"), L("ecran"), L("critere"), L("constat"), L("gravite")]} classes={["font-mono text-xs whitespace-nowrap", "", "font-mono text-xs whitespace-nowrap", "", "whitespace-nowrap"]}
             lignes={tries.map((p) => [p.ref, p.ecran, <span title={p.critere_libelle}>{p.critere ?? "—"}</span>, p.constat, <Gravite g={p.gravite} />])} />
         </div>
+        {detailles && (
+          <div className="space-y-3">
+            <h3>C. <Lib k="detail_constats" /></h3>
+            <p className="text-sm text-texte-2 italic"><Lib k="detail_constats_intro" long /></p>
+            <Tableau entetes={[L("ref"), L("critere"), L("justification"), L("recommandation")]} classes={["font-mono text-xs whitespace-nowrap", "text-sm", "text-sm", "text-sm"]}
+              lignes={tries.map((p) => [
+                p.ref,
+                p.critere ? <span title={p.critere}>{p.critere_libelle || p.critere}</span> : "—",
+                p.justification || "—",
+                p.recommandation ? <>{p.recommandation}{p.type_reco && <span className="mt-1 block text-xs text-texte-3">{p.type_reco}</span>}</> : "—",
+              ])} />
+          </div>
+        )}
         {f.points_forts.length > 0 && (
           <div className="space-y-3">
-            <h3>C. <Lib k="points_forts_releves" /></h3>
+            <h3>{detailles ? "D" : "C"}. <Lib k="points_forts_releves" /></h3>
             <Tableau entetes={[L("ref"), L("ecran"), L("constat")]} classes={["font-mono text-xs whitespace-nowrap", "", ""]}
               lignes={f.points_forts.map((p) => [p.ref, p.ecran, p.constat])} />
           </div>

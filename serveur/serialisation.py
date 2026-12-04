@@ -148,7 +148,7 @@ def etat_audit(session, ref):
 def _probleme(p, ref, lg):
     return {"cle": p.cle, "ref": p.ref, "ecran": p.ecran, "constat": p.constat, "critere": p.critere,
             "critere_libelle": ref.libelle_critere(p.critere, lg) if p.critere else "",
-            "gravite": p.gravite, "recommandation": p.recommandation,
+            "gravite": p.gravite, "recommandation": p.recommandation, "justification": p.justification,
             "type_reco": TYPES_RECO[p.type_reco][lg] if p.type_reco else ""}
 
 
