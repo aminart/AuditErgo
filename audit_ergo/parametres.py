@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import studiodock_ia
+import studiodock_ia
 
 ADRESSE_DEFAUT = "http://localhost:11434/v1"
 MODELE_DEFAUT = "mistral-small"
